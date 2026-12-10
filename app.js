@@ -7,6 +7,7 @@
   var newOrderBtn = el("new-order-btn");
   var paidTotalEl = el("paid-total"), unpaidTotalEl = el("unpaid-total");
   var paidCountEl = el("paid-count"), unpaidCountEl = el("unpaid-count");
+  var chipAllCount = el("chip-all-count"), chipPaidCount = el("chip-paid-count"), chipUnpaidCount = el("chip-unpaid-count");
   var listSearch = el("list-search"), orderList = el("order-list"), listEmpty = el("list-empty");
   var exportBtn = el("export-btn");
 
@@ -84,6 +85,9 @@
     unpaidTotalEl.textContent = rupee(OrderBook.unpaidTotal(orders));
     paidCountEl.textContent = countText(paidCount);
     unpaidCountEl.textContent = countText(unpaidCount);
+    chipAllCount.textContent = "(" + orders.length + ")";
+    chipPaidCount.textContent = "(" + paidCount + ")";
+    chipUnpaidCount.textContent = "(" + unpaidCount + ")";
 
     chips.forEach(function (chip) {
       var selected = chip.filter === currentFilter;
@@ -97,7 +101,7 @@
     visible.forEach(function (o) {
       var li = document.createElement("li");
       var card = document.createElement("div");
-      card.className = "order-card";
+      card.className = "order-card " + (o.paid ? "paid-card" : "unpaid-card");
       var main = document.createElement("button");
       main.type = "button";
       main.className = "card-main";
@@ -137,7 +141,7 @@
       var markBtn = document.createElement("button");
       markBtn.type = "button";
       markBtn.className = o.paid ? "mark-btn mark-unpaid-btn" : "mark-btn mark-paid-btn";
-      markBtn.textContent = o.paid ? "Mark Unpaid" : "Mark as Paid";
+      markBtn.textContent = o.paid ? "Mark Unpaid" : "✓ Mark as Paid";
       markBtn.addEventListener("click", function () {
         orders = orders.map(function (current) {
           return current.id === o.id ? OrderBook.togglePaid(current) : current;

@@ -11,32 +11,43 @@
 
     <!-- List view -->
     <section id="view-list">
-      <div class="header-row">
-        <h1>Orders</h1>
-        <button id="new-order-btn" type="button" class="primary-btn">New Order</button>
+      <div class="app-header">
+        <div class="header-row">
+          <h1>Orders</h1>
+          <button id="new-order-btn" type="button" class="primary-btn">+ New Order</button>
+        </div>
       </div>
 
       <div class="summary-grid">
         <div class="summary-card paid-card">
-          <p class="summary-label">Paid</p>
-          <p class="summary-amount" id="paid-total">₹0</p>
-          <p class="summary-count" id="paid-count"></p>
+          <span class="summary-icon paid-icon" aria-hidden="true">✓</span>
+          <div class="summary-text">
+            <p class="summary-label">Paid</p>
+            <p class="summary-amount" id="paid-total">₹0</p>
+            <p class="summary-count" id="paid-count"></p>
+          </div>
         </div>
         <div class="summary-card unpaid-card">
-          <p class="summary-label">Unpaid</p>
-          <p class="summary-amount" id="unpaid-total">₹0</p>
-          <p class="summary-count" id="unpaid-count"></p>
+          <span class="summary-icon unpaid-icon" aria-hidden="true">◷</span>
+          <div class="summary-text">
+            <p class="summary-label">Unpaid</p>
+            <p class="summary-amount" id="unpaid-total">₹0</p>
+            <p class="summary-count" id="unpaid-count"></p>
+          </div>
         </div>
       </div>
 
       <div class="filter-row" role="group" aria-label="Filter orders by status">
-        <button id="filter-all" type="button" class="chip selected" data-filter="all" aria-pressed="true">All</button>
-        <button id="filter-paid" type="button" class="chip" data-filter="paid" aria-pressed="false">Paid</button>
-        <button id="filter-unpaid" type="button" class="chip" data-filter="unpaid" aria-pressed="false">Unpaid</button>
+        <button id="filter-all" type="button" class="chip selected" data-filter="all" aria-pressed="true">All <span class="chip-count" id="chip-all-count"></span></button>
+        <button id="filter-paid" type="button" class="chip" data-filter="paid" aria-pressed="false">Paid <span class="chip-count" id="chip-paid-count"></span></button>
+        <button id="filter-unpaid" type="button" class="chip" data-filter="unpaid" aria-pressed="false">Unpaid <span class="chip-count" id="chip-unpaid-count"></span></button>
       </div>
 
       <label for="list-search">Search orders</label>
-      <input id="list-search" type="text" placeholder="Customer or item name" autocomplete="off">
+      <div class="search-wrap">
+        <span class="search-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg></span>
+        <input id="list-search" type="text" placeholder="Customer or item name" autocomplete="off">
+      </div>
 
       <p id="list-empty" class="empty-state">No orders yet. Tap New Order to create one.</p>
       <ul id="order-list"></ul>
@@ -84,23 +95,28 @@
       <h2 id="form-title">New Order</h2>
 
       <form id="order-form" novalidate>
-        <div class="field-wrap">
-          <label for="customer-name">Customer name</label>
-          <input id="customer-name" type="text" placeholder="Customer name" autocomplete="off">
-          <div id="customer-suggestions" class="suggestions" hidden></div>
-        </div>
+        <section class="form-card">
+          <h3 class="section-title">Customer</h3>
+          <div class="field-wrap">
+            <label for="customer-name">Customer name</label>
+            <input id="customer-name" type="text" placeholder="Customer name" autocomplete="off">
+            <div id="customer-suggestions" class="suggestions" hidden></div>
+          </div>
 
-        <label for="customer-phone">Phone (optional)</label>
-        <input id="customer-phone" type="tel" inputmode="tel" placeholder="Phone number">
+          <label for="customer-phone">Phone (optional)</label>
+          <input id="customer-phone" type="tel" inputmode="tel" placeholder="Phone number">
+        </section>
 
-        <p class="items-label">Items</p>
-        <div id="items-list"></div>
-        <button id="add-item-btn" type="button" class="add-item-btn">+ Add item</button>
+        <section class="form-card">
+          <h3 class="section-title">Items</h3>
+          <div id="items-list"></div>
+          <button id="add-item-btn" type="button" class="add-item-btn">+ Add item</button>
 
-        <label class="checkbox-row" for="already-paid">
-          <input id="already-paid" type="checkbox">
-          Already paid?
-        </label>
+          <label class="checkbox-row" for="already-paid">
+            <input id="already-paid" type="checkbox">
+            <span>Already paid?</span>
+          </label>
+        </section>
 
         <div class="form-footer">
           <p id="form-error" class="form-error" role="alert" aria-live="polite"></p>

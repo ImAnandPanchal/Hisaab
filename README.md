@@ -60,9 +60,9 @@ They are not uploaded anywhere. That means:
 - Amounts are shown with the ₹ (Indian rupee) sign in the app. The CSV
   export deliberately keeps plain numbers without the sign, so spreadsheet
   formulas can still sum them.
-- The `frontend-design` skill was unavailable in the environment where
-  this redesign was built; the visual design follows the design
-  principles spelled out in the v2 spec instead.
+- The `frontend-design` and `ui-ux-pro-max` skills were unavailable in
+  the environment where these redesigns were built; the visual designs
+  follow the design principles spelled out in the specs instead.
 
 ## Upgrading from the earlier version
 
