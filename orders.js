@@ -104,9 +104,17 @@
     return sortNewestFirst(filtered);
   }
 
+  // Newest-saved first: an edited older order's corrected name/phone
+  // should win over a newer-created but untouched order.
+  function sortByLastSaved(orders) {
+    return orders.slice().sort(function (a, b) {
+      return String(b.updatedAt || b.createdAt || "").localeCompare(String(a.updatedAt || a.createdAt || ""));
+    });
+  }
+
   function listCustomers(orders) {
     var byKey = {};
-    sortNewestFirst(orders).forEach(function (o) {
+    sortByLastSaved(orders).forEach(function (o) {
       var name = String(o.customerName || "").trim();
       if (!name) return;
       var key = name.toLowerCase();
@@ -207,6 +215,11 @@
     return s;
   }
 
+  // Same display normalization the screens use, so exported totals match.
+  function plainNumber(n) {
+    return String(Number(n.toFixed(10)));
+  }
+
   function toCsv(orders) {
     var lines = ["date,customer,phone,items,total,paid"];
     orders.forEach(function (o) {
@@ -218,7 +231,7 @@
         csvField(o.customerName),
         csvField(o.customerPhone || ""),
         csvField(itemsText),
-        csvField(String(orderTotal(o))),
+        csvField(plainNumber(orderTotal(o))),
         csvField(o.paid ? "Paid" : "Unpaid")
       ].join(","));
     });

@@ -74,6 +74,17 @@ test("loadOrders sanitizes V2 entries, migrates V1 entries, V2 key wins over leg
   OrderBook.saveOrders(s, []);
   assert.equal(s.data[OrderBook.STORAGE_KEY], "[]");
 });
+test("toCsv totals avoid float artefacts matching on-screen totals", () => {
+  const a = OrderBook.createOrder({customerName:"A", customerPhone:null, items:[{name:"x",qty:3,price:2.3}], paid:false}, "2026-12-10T09:00:00.000Z", "csvf1");
+  const b = OrderBook.createOrder({customerName:"B", customerPhone:null, items:[{name:"y",qty:3,price:0.1}], paid:true}, "2026-12-10T09:00:00.000Z", "csvf2");
+  assert.equal(OrderBook.toCsv([a,b]), "date,customer,phone,items,total,paid\n2026-12-10,A,,x x3 @2.3,6.9,Unpaid\n2026-12-10,B,,y x3 @0.1,0.3,Paid\n");
+});
+test("listCustomers recency follows last save (updatedAt), not creation", () => {
+  const older = OrderBook.createOrder({customerName:"asha", customerPhone:"111", items:[{name:"x",qty:1,price:1}], paid:false}, "2026-12-10T09:00:00.000Z", "r1");
+  const newer = OrderBook.createOrder({customerName:"Asha", customerPhone:"222", items:[{name:"x",qty:1,price:1}], paid:false}, "2026-12-11T09:00:00.000Z", "r2");
+  const editedOlder = OrderBook.updateOrder([older, newer], "r1", {customerName:"ASHA", customerPhone:"999", items:[{name:"x",qty:1,price:1}], paid:false}, "2026-12-12T09:00:00.000Z")[0];
+  assert.deepEqual(OrderBook.listCustomers([editedOlder, newer]), [{name:"ASHA", phone:"999"}]);
+});
 test("toCsv V2 format, quoting, and header-only empty case", () => {
   assert.equal(OrderBook.toCsv([]), "date,customer,phone,items,total,paid\n");
   const o = OrderBook.createOrder({customerName:'Asha, "A"', customerPhone:null, items:[{name:"Candle",qty:2,price:10},{name:"Soap",qty:1,price:5.5}], paid:false}, "2026-12-10T09:00:00.000Z", "csv1");

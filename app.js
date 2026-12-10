@@ -259,6 +259,7 @@
     nameInput.className = "item-name-input";
     nameInput.placeholder = "Item name";
     nameInput.setAttribute("autocomplete", "off");
+    nameInput.setAttribute("aria-label", "Item name");
     nameInput.value = item ? item.name : "";
 
     var qtyInput = document.createElement("input");
@@ -266,6 +267,7 @@
     qtyInput.className = "item-qty-input";
     qtyInput.placeholder = "Qty";
     qtyInput.setAttribute("inputmode", "decimal");
+    qtyInput.setAttribute("aria-label", "Quantity");
     qtyInput.value = item ? String(item.qty) : "";
 
     var priceInput = document.createElement("input");
@@ -273,6 +275,7 @@
     priceInput.className = "item-price-input";
     priceInput.placeholder = "Price";
     priceInput.setAttribute("inputmode", "decimal");
+    priceInput.setAttribute("aria-label", "Price");
     priceInput.value = item ? String(item.price) : "";
 
     var lineTotal = document.createElement("span");

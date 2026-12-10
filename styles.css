@@ -420,7 +420,10 @@ button {
 
 .item-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 58px 72px 44px 34px;
+  grid-template-columns: 58px 92px 52px 44px;
+  grid-template-areas:
+    "name name name name"
+    "qty price total remove";
   gap: 8px;
   align-items: center;
   background: #fff;
@@ -430,6 +433,18 @@ button {
   margin-bottom: 10px;
 }
 
+.item-name-input {
+  grid-area: name;
+}
+
+.item-qty-input {
+  grid-area: qty;
+}
+
+.item-price-input {
+  grid-area: price;
+}
+
 .item-row input[type="text"] {
   min-height: 52px;
   padding: 8px 10px;
@@ -437,14 +452,16 @@ button {
 }
 
 .item-line-total {
+  grid-area: total;
   font-weight: 700;
   text-align: right;
   overflow-wrap: anywhere;
 }
 
 .item-remove-btn {
+  grid-area: remove;
   min-height: 48px;
-  min-width: 34px;
+  min-width: 44px;
   padding: 4px 0;
   background: #fbe9e7;
   color: #b3261e;
