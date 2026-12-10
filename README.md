@@ -57,7 +57,9 @@ They are not uploaded anywhere. That means:
   devices.
 - Typing a customer's name with a different spelling than before (e.g.
   "Asha" vs "Asha R") creates a separate suggestion entry next time.
-- Amounts are plain numbers exactly as typed; there is no currency symbol.
+- Amounts are shown with the ₹ (Indian rupee) sign in the app. The CSV
+  export deliberately keeps plain numbers without the sign, so spreadsheet
+  formulas can still sum them.
 - The `frontend-design` skill was unavailable in the environment where
   this redesign was built; the visual design follows the design
   principles spelled out in the v2 spec instead.

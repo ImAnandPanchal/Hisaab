@@ -32,6 +32,10 @@
     return String(Number(n.toFixed(10)));
   }
 
+  function rupee(n) {
+    return "₹" + displayNumber(n);
+  }
+
   function countText(n) {
     return n === 1 ? "1 order" : n + " orders";
   }
@@ -76,8 +80,8 @@
   function renderList() {
     var paidCount = 0, unpaidCount = 0;
     orders.forEach(function (o) { if (o.paid) paidCount++; else unpaidCount++; });
-    paidTotalEl.textContent = displayNumber(OrderBook.paidTotal(orders));
-    unpaidTotalEl.textContent = displayNumber(OrderBook.unpaidTotal(orders));
+    paidTotalEl.textContent = rupee(OrderBook.paidTotal(orders));
+    unpaidTotalEl.textContent = rupee(OrderBook.unpaidTotal(orders));
     paidCountEl.textContent = countText(paidCount);
     unpaidCountEl.textContent = countText(unpaidCount);
 
@@ -103,7 +107,7 @@
       customer.textContent = o.customerName;
       var total = document.createElement("span");
       total.className = "card-total";
-      total.textContent = displayNumber(OrderBook.orderTotal(o));
+      total.textContent = rupee(OrderBook.orderTotal(o));
       top.appendChild(customer);
       top.appendChild(total);
       card.appendChild(top);
@@ -191,17 +195,17 @@
       name.textContent = item.name;
       var qtyPrice = document.createElement("span");
       qtyPrice.className = "detail-item-qtyprice";
-      qtyPrice.textContent = "x" + String(item.qty) + " @" + String(item.price);
+      qtyPrice.textContent = "x" + String(item.qty) + " @ " + rupee(item.price);
       var amount = document.createElement("span");
       amount.className = "detail-item-amount";
-      amount.textContent = displayNumber(OrderBook.lineAmount(item));
+      amount.textContent = rupee(OrderBook.lineAmount(item));
       li.appendChild(name);
       li.appendChild(qtyPrice);
       li.appendChild(amount);
       detailItems.appendChild(li);
     });
 
-    detailTotal.textContent = displayNumber(OrderBook.orderTotal(order));
+    detailTotal.textContent = rupee(OrderBook.orderTotal(order));
   }
 
   detailBack.addEventListener("click", function () {
@@ -320,10 +324,10 @@
     var sum = 0;
     formRows().forEach(function (row) {
       var line = (Number(row.qtyInput.value) || 0) * (Number(row.priceInput.value) || 0);
-      row.lineTotalEl.textContent = displayNumber(line);
+      row.lineTotalEl.textContent = rupee(line);
       sum += line;
     });
-    orderTotalEl.textContent = "Total: " + displayNumber(sum);
+    orderTotalEl.textContent = "Total: " + rupee(sum);
   }
 
   function closeSuggestions() {
