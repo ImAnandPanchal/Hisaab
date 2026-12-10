@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Orders</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="container">
+    <h1>My Orders</h1>
+
+    <form id="order-form">
+      <label for="details">Order details</label>
+      <input id="details" type="text" placeholder="What / who" autocomplete="off">
+
+      <label for="amount">Amount (optional)</label>
+      <input id="amount" type="number" inputmode="decimal" min="0" step="any">
+
+      <label class="checkbox-row" for="already-paid">
+        <input id="already-paid" type="checkbox">
+        Already paid?
+      </label>
+
+      <p id="form-error" class="form-error" role="alert" aria-live="polite"></p>
+
+      <button type="submit" class="primary">Create Order</button>
+    </form>
+
+    <p id="unpaid-total" class="unpaid-total">Unpaid total: 0</p>
+
+    <p id="empty-state">No orders yet.</p>
+    <ul id="order-list"></ul>
+
+    <button id="export-btn" type="button" class="secondary">Export Backup</button>
+  </main>
+
+  <script src="orders.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
