@@ -44,22 +44,28 @@ Each item row is a name, a quantity, and a price; the line amount
 
 After that it opens like a normal app, straight to the order list.
 
-## Backups — please read
+## Cloud sync & backups — please read
 
-Orders are stored **only on that phone** (in the browser's local storage).
-They are not uploaded anywhere. That means:
+With the Supabase backend configured (see
+[docs/supabase-setup.md](docs/supabase-setup.md)), orders sync to the
+cloud after sign-in: they survive a lost phone or cleared browser data
+and appear on any device she signs in on. The phone still keeps a local
+copy, so the app works offline and queues changes until she's back
+online. Without that setup (empty `supabase-config.js`), orders live
+only on that phone, as before.
 
-- Losing the phone, or clearing the browser's site data, loses any orders
-  that haven't been backed up.
-- To back up, tap **Export Backup** now and then. It downloads
+Either way, keep backing up: tap **Export Backup** now and then. It downloads
   `hisaab-backup.csv` with columns
   `date,customer,phone,items,total,paid`, which opens in any spreadsheet
   app. Save it somewhere safe (e.g. in a messages/cloud folder you trust).
 
 ## Known limits
 
-- Orders live on the one phone it was set up on — they don't sync to other
-  devices.
+- Without cloud sync configured, orders live on the one phone it was set
+  up on — they don't sync to other devices. With Supabase set up, they
+  sync after sign-in, but a free Supabase project pauses after ~7 inactive
+  days (one dashboard click restores it, data intact) and has no automatic
+  backups — keep using Export Backup.
 - Typing a customer's name with a different spelling than before (e.g.
   "Asha" vs "Asha R") creates a separate suggestion entry next time.
 - Amounts are shown with the ₹ (Indian rupee) sign in the app. The CSV
@@ -82,7 +88,8 @@ single line item at the old amount. Nothing needs to be done.
 ## Deploying it (free, no build step)
 
 The app is plain static files — `index.html`, `styles.css`, `app.js`,
-`orders.js` — with no dependencies and no build step. Pick whichever free
+`orders.js`, plus `supabase-config.js`, `supabase-client.js`, and
+`supabase-sync.js` for the optional cloud backend — with no build step. Pick whichever free
 host account already exists:
 
 - **GitHub Pages:** push this repo to GitHub, then in the repo's
@@ -104,5 +111,5 @@ Logic tests (customers, line items, totals, filters, migration, CSV
 export) use Node's built-in test runner — no installs needed:
 
 ```
-node --test tests/orders.test.js
+node --test tests/
 ```

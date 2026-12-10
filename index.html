@@ -18,6 +18,30 @@
 <body>
   <main class="container">
 
+    <!-- Sign-in view (shown when cloud sync is configured and nobody is signed in) -->
+    <section id="view-login" hidden aria-label="Sign in">
+      <div class="login-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8.5" y1="7" x2="16" y2="7"/><line x1="8.5" y1="11" x2="13" y2="11"/></svg>
+        </span>
+        <span class="login-word">Hisaab</span>
+      </div>
+
+      <div class="login-card">
+        <h2 class="login-title">Welcome back</h2>
+        <p class="login-sub">Sign in to see your orders — they stay safe in the cloud, on every device.</p>
+        <form id="login-form" novalidate>
+          <label for="login-email">Email</label>
+          <input id="login-email" type="email" inputmode="email" autocomplete="username" placeholder="you@example.com">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" autocomplete="current-password" placeholder="Your password">
+          <p id="login-error" class="form-error" role="alert" aria-live="polite" tabindex="-1"></p>
+          <button id="login-submit" type="submit" class="primary-btn submit-btn">Sign In</button>
+        </form>
+        <p class="login-note">Only you can see these orders — a login is needed on every new phone.</p>
+      </div>
+    </section>
+
     <!-- List view -->
     <section id="view-list" aria-label="Orders">
       <header class="app-header">
@@ -102,6 +126,18 @@
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           <span>Export Backup</span>
         </button>
+      </div>
+
+      <div class="account-card">
+        <div class="account-text">
+          <h3 class="account-title">Account &amp; sync</h3>
+          <p class="account-email" id="account-email">Local mode — orders saved only on this phone.</p>
+          <p class="account-status" id="account-status" aria-live="polite"></p>
+        </div>
+        <div class="account-actions">
+          <button id="sync-btn" type="button" class="secondary-btn account-btn" hidden>Sync now</button>
+          <button id="signout-btn" type="button" class="secondary-btn account-btn" hidden>Sign out</button>
+        </div>
       </div>
 
       <p class="app-foot">Hisaab · stored on this phone</p>
@@ -220,6 +256,9 @@
   </main>
 
   <script src="orders.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="supabase-client.js"></script>
+  <script src="supabase-sync.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

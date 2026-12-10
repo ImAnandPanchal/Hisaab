@@ -3,7 +3,9 @@
 
   function el(id) { return document.getElementById(id); }
 
-  var viewList = el("view-list"), viewDetail = el("view-detail"), viewForm = el("view-form");
+  var viewList = el("view-list"), viewDetail = el("view-detail"), viewForm = el("view-form"), viewLogin = el("view-login");
+  var loginForm = el("login-form"), loginEmail = el("login-email"), loginPassword = el("login-password"), loginError = el("login-error"), loginSubmit = el("login-submit");
+  var accountEmail = el("account-email"), accountStatus = el("account-status"), syncBtn = el("sync-btn"), signoutBtn = el("signout-btn");
   var newOrderBtn = el("new-order-btn");
   var paidTotalEl = el("paid-total"), unpaidTotalEl = el("unpaid-total");
   var paidCountEl = el("paid-count"), unpaidCountEl = el("unpaid-count");
@@ -25,6 +27,22 @@
   var paidCheckbox = el("already-paid"), errorLine = el("form-error"), orderTotalEl = el("order-total"), submitBtn = el("form-submit");
 
   var orders = OrderBook.loadOrders(window.localStorage);
+
+  // Cloud backend (Supabase). Null in local-only mode (no config yet):
+  // the app then behaves exactly as before, storing orders on this phone.
+  var backend = null;
+  if (window.HisaabBackend) {
+    var cfg = window.HISAAB_CONFIG || {};
+    try {
+      var override = JSON.parse(window.localStorage.getItem("hisaab:config:v1") || "null");
+      if (override && override.url && override.anonKey) cfg = override;
+    } catch (e) { /* fall back to file config */ }
+    if (cfg.url && cfg.anonKey) {
+      try { backend = window.HisaabBackend.create(cfg, window.localStorage); } catch (e) { backend = null; }
+    }
+  }
+  var syncQueue = window.HisaabSync ? window.HisaabSync.createQueue(window.localStorage) : null;
+  var lastSyncedText = "";
   var selectedId = null;
   var editingId = null;
   var currentFilter = "all";
@@ -84,7 +102,106 @@
     viewList.hidden = name !== "list";
     viewDetail.hidden = name !== "detail";
     viewForm.hidden = name !== "form";
+    if (viewLogin) viewLogin.hidden = name !== "login";
     window.scrollTo(0, 0);
+  }
+
+  /* ---------- Cloud sync ---------- */
+  // Local storage stays the instant/offline source of truth. Every change is
+  // also queued and pushed to Supabase when signed in; on sign-in/load the
+  // cloud copy is merged in by updatedAt (see supabase-sync.js).
+
+  function renderAccount(message) {
+    if (!accountEmail) return;
+    if (!backend) {
+      accountEmail.textContent = "Local mode — orders saved only on this phone.";
+      if (syncBtn) syncBtn.hidden = true;
+      if (signoutBtn) signoutBtn.hidden = true;
+      if (accountStatus) accountStatus.textContent = message || "";
+      return;
+    }
+    var session = backend.getSession();
+    if (session && session.user) {
+      accountEmail.textContent = "Signed in as " + session.user.email;
+      if (syncBtn) syncBtn.hidden = false;
+      if (signoutBtn) signoutBtn.hidden = false;
+      if (accountStatus) {
+        accountStatus.textContent = message ||
+          (lastSyncedText ? "Last synced " + lastSyncedText : "Synced with the cloud");
+      }
+    } else {
+      accountEmail.textContent = "Not signed in.";
+      if (syncBtn) syncBtn.hidden = true;
+      if (signoutBtn) signoutBtn.hidden = true;
+      if (accountStatus) accountStatus.textContent = message || "";
+    }
+  }
+
+  function pushPending() {
+    if (!backend || !syncQueue || !backend.getSession()) return Promise.resolve(false);
+    var session = backend.getSession();
+    var ownerId = session.user && session.user.id;
+
+    function stepTombstones(tombs) {
+      if (!tombs.length) return stepDirty(syncQueue.dirty());
+      var id = tombs[0];
+      return backend.deleteOrder(id).then(function () {
+        syncQueue.clearTombstone(id);
+        return stepTombstones(tombs.slice(1));
+      });
+    }
+
+    function stepDirty(dirty) {
+      if (!dirty.length) {
+        lastSyncedText = new Date().toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+        renderAccount();
+        return Promise.resolve(true);
+      }
+      var id = dirty[0];
+      var order = findOrder(id);
+      if (!order) {
+        syncQueue.clearDirty(id);
+        return stepDirty(dirty.slice(1));
+      }
+      return backend.upsertOrder(window.HisaabSync.toRow(order, ownerId)).then(function () {
+        syncQueue.clearDirty(id);
+        return stepDirty(dirty.slice(1));
+      });
+    }
+
+    return stepTombstones(syncQueue.tombstones()).then(function () { return true; }, function () {
+      renderAccount("Couldn't reach the cloud — changes will sync later.");
+      return false;
+    });
+  }
+
+  function pullAndMerge() {
+    if (!backend || !backend.getSession() || !window.HisaabSync) return Promise.resolve(false);
+    return pushPending().then(function () {
+      return backend.fetchOrders();
+    }).then(function (rows) {
+      var cloud = rows.map(window.HisaabSync.fromRow);
+      var merged = window.HisaabSync.mergeOrders(orders, cloud, syncQueue.tombstones());
+      orders = OrderBook.sortNewestFirst(merged.orders);
+      merged.toPushIds.forEach(function (id) { syncQueue.markDirty(id); });
+      persist();
+      renderList();
+      renderAccount();
+      return pushPending();
+    }).then(function () { return true; }, function () {
+      renderAccount("Couldn't reach the cloud — showing orders on this phone.");
+      return false;
+    });
+  }
+
+  function queueOrder(order) {
+    if (syncQueue && order) syncQueue.markDirty(order.id);
+    pushPending();
+  }
+
+  function queueDelete(id) {
+    if (syncQueue && id) syncQueue.markTombstone(id);
+    pushPending();
   }
 
   /* ---------- List view ---------- */
@@ -193,10 +310,13 @@
       markBtn.className = o.paid ? "mark-btn mark-unpaid-btn" : "mark-btn mark-paid-btn";
       markBtn.textContent = o.paid ? "Mark Unpaid" : "Mark as Paid";
       markBtn.addEventListener("click", function () {
+        var toggled = OrderBook.togglePaid(o);
+        toggled.updatedAt = new Date().toISOString();
         orders = orders.map(function (current) {
-          return current.id === o.id ? OrderBook.togglePaid(current) : current;
+          return current.id === o.id ? toggled : current;
         });
         persist();
+        queueOrder(toggled);
         renderList();
       });
 
@@ -289,8 +409,10 @@
     var order = findOrder(selectedId);
     if (!order) return;
     var toggled = OrderBook.togglePaid(order);
+    toggled.updatedAt = new Date().toISOString();
     orders = orders.map(function (o) { return o.id === selectedId ? toggled : o; });
     persist();
+    queueOrder(toggled);
     renderList();
     renderDetail(toggled);
   });
@@ -309,8 +431,10 @@
   });
 
   deleteConfirmBtn.addEventListener("click", function () {
+    var deletedId = selectedId;
     orders = OrderBook.deleteOrder(orders, selectedId);
     persist();
+    queueDelete(deletedId);
     selectedId = null;
     renderList();
     showView("list");
@@ -505,6 +629,7 @@
     errorLine.textContent = "";
     closeSuggestions();
     persist();
+    queueOrder(saved);
     renderList();
     openDetail(saved.id);
   });
@@ -571,9 +696,61 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   });
 
+  /* ---------- Sign-in / account events ---------- */
+
+  if (loginForm) {
+    loginForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      if (!backend) return;
+      loginError.textContent = "";
+      loginSubmit.textContent = "Signing in…";
+      backend.signIn(loginEmail.value.trim(), loginPassword.value).then(function () {
+        loginPassword.value = "";
+        loginSubmit.textContent = "Sign In";
+        renderAccount();
+        renderList();
+        showView("list");
+        pullAndMerge();
+      }, function (e) {
+        loginSubmit.textContent = "Sign In";
+        loginError.textContent = (e.status === 400 || e.status === 401)
+          ? "Couldn't sign in. Check your email and password."
+          : "Couldn't reach the server. Check your connection and try again.";
+        loginError.focus();
+      });
+    });
+  }
+
+  if (signoutBtn) {
+    signoutBtn.addEventListener("click", function () {
+      if (!backend) return;
+      backend.signOut().then(function () {
+        renderAccount();
+        showView("login");
+      });
+    });
+  }
+
+  if (syncBtn) {
+    syncBtn.addEventListener("click", function () {
+      renderAccount("Syncing…");
+      pullAndMerge();
+    });
+  }
+
+  window.addEventListener("online", function () {
+    if (backend && backend.getSession()) pullAndMerge();
+  });
+
   if (todayLine) {
     todayLine.textContent = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
   }
-  renderList();
-  showView("list");
+  renderAccount();
+  if (backend && !backend.getSession()) {
+    showView("login");
+  } else {
+    renderList();
+    showView("list");
+    if (backend) pullAndMerge();
+  }
 })();
