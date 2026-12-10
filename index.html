@@ -10,12 +10,12 @@
   <main class="container">
     <h1>My Orders</h1>
 
-    <form id="order-form">
+    <form id="order-form" novalidate>
       <label for="details">Order details</label>
       <input id="details" type="text" placeholder="What / who" autocomplete="off">
 
       <label for="amount">Amount (optional)</label>
-      <input id="amount" type="number" inputmode="decimal" min="0" step="any">
+      <input id="amount" type="text" inputmode="decimal">
 
       <label class="checkbox-row" for="already-paid">
         <input id="already-paid" type="checkbox">

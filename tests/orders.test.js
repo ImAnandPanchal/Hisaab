@@ -32,6 +32,27 @@ test("save/load round-trips; unpaidTotal and sortNewestFirst behave", () => {
   assert.equal(OrderBook.unpaidTotal([a,b,c]), 10);
   assert.deepEqual(OrderBook.sortNewestFirst([a,b,c]).map(o=>o.id), ["b3","b1","b2"]);
 });
+test("loadOrders drops malformed entries and sanitizes valid ones", () => {
+  const s = {data:{}, getItem(k){return this.data[k] ?? null}, setItem(k,v){this.data[k]=v}};
+  s.setItem(OrderBook.STORAGE_KEY, JSON.stringify([
+    null,
+    {},
+    [],
+    "just a string",
+    42,
+    {id:"badamt", details:"string amount", amount:"05", paid:false, createdAt:"2026-12-10T09:00:00.000Z"},
+    {id:"negamt", details:"negative", amount:-2, paid:false, createdAt:"2026-12-10T09:00:00.000Z"},
+    {id:"", details:"no id", amount:1, paid:false, createdAt:"2026-12-10T09:00:00.000Z"},
+    {id:"nodate", details:"bad date", amount:1, paid:false, createdAt:12345},
+    {id:"blank", details:"   ", amount:1, paid:false, createdAt:"2026-12-10T09:00:00.000Z"},
+    {id:"keep1", details:"  candles ", amount:0, paid:0, createdAt:"2026-12-10T09:00:00.000Z"},
+    {id:"keep2", details:"no amount", paid:true, createdAt:"2026-12-10T10:00:00.000Z"}
+  ]));
+  assert.deepEqual(OrderBook.loadOrders(s), [
+    {id:"keep1", details:"candles", amount:0, paid:false, createdAt:"2026-12-10T09:00:00.000Z"},
+    {id:"keep2", details:"no amount", amount:null, paid:true, createdAt:"2026-12-10T10:00:00.000Z"}
+  ]);
+});
 test("toCsv quotes commas/quotes and handles the empty case", () => {
   assert.equal(OrderBook.toCsv([]), "date,details,amount,paid\n");
   const o = OrderBook.createOrder('candles, "large"', null, false, "2026-12-10T09:00:00.000Z", "c1");

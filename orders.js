@@ -19,12 +19,34 @@
     return Object.assign({}, order, { paid: !order.paid });
   }
 
+  // Rebuilds one stored entry, or returns null if it is malformed.
+  // Storage is only ever written by this app, so anything that does not
+  // match the shape createOrder produces is corruption, not user data.
+  function sanitizeEntry(entry) {
+    if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
+    if (typeof entry.id !== "string" || entry.id === "") return null;
+    if (typeof entry.details !== "string") return null;
+    var details = entry.details.trim();
+    if (!details) return null;
+    if (typeof entry.createdAt !== "string" || entry.createdAt === "") return null;
+    var amount;
+    if (entry.amount == null) {
+      amount = null;
+    } else if (Number.isFinite(entry.amount) && entry.amount >= 0) {
+      amount = entry.amount;
+    } else {
+      return null;
+    }
+    return { id: entry.id, details: details, amount: amount, paid: Boolean(entry.paid), createdAt: entry.createdAt };
+  }
+
   function loadOrders(storage) {
     try {
       var raw = storage.getItem(STORAGE_KEY);
       if (raw == null) return [];
       var parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
+      if (!Array.isArray(parsed)) return [];
+      return parsed.map(sanitizeEntry).filter(function (e) { return e !== null; });
     } catch (e) {
       return [];
     }

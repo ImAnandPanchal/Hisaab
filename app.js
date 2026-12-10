@@ -109,7 +109,9 @@
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    // Not revoked immediately: some WebKit builds cancel a download whose
+    // blob URL is revoked synchronously after click().
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   });
 
   render();
