@@ -458,6 +458,7 @@
       }
     } catch (e) {
       errorLine.textContent = e.message;
+      errorLine.focus();
       return;
     }
     errorLine.textContent = "";

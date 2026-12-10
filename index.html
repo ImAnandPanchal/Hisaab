@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>My Orders</title>
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -20,7 +20,7 @@
 
       <div class="summary-grid">
         <div class="summary-card paid-card">
-          <span class="summary-icon paid-icon" aria-hidden="true">✓</span>
+          <span class="summary-icon paid-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="4 12.5 9.5 18 20 6.5"/></svg></span>
           <div class="summary-text">
             <p class="summary-label">Paid</p>
             <p class="summary-amount" id="paid-total">₹0</p>
@@ -28,7 +28,7 @@
           </div>
         </div>
         <div class="summary-card unpaid-card">
-          <span class="summary-icon unpaid-icon" aria-hidden="true">◷</span>
+          <span class="summary-icon unpaid-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg></span>
           <div class="summary-text">
             <p class="summary-label">Unpaid</p>
             <p class="summary-amount" id="unpaid-total">₹0</p>
@@ -120,7 +120,7 @@
         </section>
 
         <div class="form-footer">
-          <p id="form-error" class="form-error" role="alert" aria-live="polite"></p>
+          <p id="form-error" class="form-error" role="alert" aria-live="polite" tabindex="-1"></p>
           <p id="order-total" class="order-total">Total: ₹0</p>
           <button id="form-submit" type="submit" class="primary-btn submit-btn">Create Order</button>
         </div>
