@@ -8,31 +8,108 @@
 </head>
 <body>
   <main class="container">
-    <h1>My Orders</h1>
 
-    <form id="order-form" novalidate>
-      <label for="details">Order details</label>
-      <input id="details" type="text" placeholder="What / who" autocomplete="off">
+    <!-- List view -->
+    <section id="view-list">
+      <div class="header-row">
+        <h1>Orders</h1>
+        <button id="new-order-btn" type="button" class="primary-btn">New Order</button>
+      </div>
 
-      <label for="amount">Amount (optional)</label>
-      <input id="amount" type="text" inputmode="decimal">
+      <div class="summary-grid">
+        <div class="summary-card paid-card">
+          <p class="summary-label">Paid</p>
+          <p class="summary-amount" id="paid-total">0</p>
+          <p class="summary-count" id="paid-count"></p>
+        </div>
+        <div class="summary-card unpaid-card">
+          <p class="summary-label">Unpaid</p>
+          <p class="summary-amount" id="unpaid-total">0</p>
+          <p class="summary-count" id="unpaid-count"></p>
+        </div>
+      </div>
 
-      <label class="checkbox-row" for="already-paid">
-        <input id="already-paid" type="checkbox">
-        Already paid?
-      </label>
+      <div class="filter-row" role="group" aria-label="Filter orders by status">
+        <button id="filter-all" type="button" class="chip selected" data-filter="all" aria-pressed="true">All</button>
+        <button id="filter-paid" type="button" class="chip" data-filter="paid" aria-pressed="false">Paid</button>
+        <button id="filter-unpaid" type="button" class="chip" data-filter="unpaid" aria-pressed="false">Unpaid</button>
+      </div>
 
-      <p id="form-error" class="form-error" role="alert" aria-live="polite"></p>
+      <label for="list-search">Search orders</label>
+      <input id="list-search" type="text" placeholder="Customer or item name" autocomplete="off">
 
-      <button type="submit" class="primary">Create Order</button>
-    </form>
+      <p id="list-empty" class="empty-state">No orders yet. Tap New Order to create one.</p>
+      <ul id="order-list"></ul>
 
-    <p id="unpaid-total" class="unpaid-total">Unpaid total: 0</p>
+      <button id="export-btn" type="button" class="secondary-btn">Export Backup</button>
+    </section>
 
-    <p id="empty-state">No orders yet.</p>
-    <ul id="order-list"></ul>
+    <!-- Detail view -->
+    <section id="view-detail" hidden>
+      <button id="detail-back" type="button" class="back-btn">← Orders</button>
 
-    <button id="export-btn" type="button" class="secondary">Export Backup</button>
+      <h2 id="detail-customer"></h2>
+      <div id="detail-phone" class="detail-phone"></div>
+
+      <div class="detail-status-row">
+        <span id="detail-status" class="status unpaid">Unpaid</span>
+        <button id="detail-toggle-btn" type="button" class="primary-btn">Mark Paid</button>
+      </div>
+
+      <p id="detail-meta" class="detail-meta"></p>
+
+      <ul id="detail-items"></ul>
+      <div class="detail-total-row">
+        <span>Total</span>
+        <span id="detail-total"></span>
+      </div>
+
+      <div class="detail-actions">
+        <button id="detail-edit-btn" type="button" class="secondary-btn">Edit</button>
+        <button id="detail-delete-btn" type="button" class="danger-btn">Delete</button>
+      </div>
+
+      <div id="delete-confirm-row" class="delete-confirm" hidden>
+        <p>Delete this order?</p>
+        <div class="delete-confirm-actions">
+          <button id="delete-confirm-btn" type="button" class="danger-btn">Delete</button>
+          <button id="delete-cancel-btn" type="button" class="secondary-btn">Cancel</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Create / edit form view -->
+    <section id="view-form" hidden>
+      <button id="form-back" type="button" class="back-btn">← Back</button>
+      <h2 id="form-title">New Order</h2>
+
+      <form id="order-form" novalidate>
+        <div class="field-wrap">
+          <label for="customer-name">Customer name</label>
+          <input id="customer-name" type="text" placeholder="Customer name" autocomplete="off">
+          <div id="customer-suggestions" class="suggestions" hidden></div>
+        </div>
+
+        <label for="customer-phone">Phone (optional)</label>
+        <input id="customer-phone" type="tel" inputmode="tel" placeholder="Phone number">
+
+        <p class="items-label">Items</p>
+        <div id="items-list"></div>
+        <button id="add-item-btn" type="button" class="add-item-btn">+ Add item</button>
+
+        <label class="checkbox-row" for="already-paid">
+          <input id="already-paid" type="checkbox">
+          Already paid?
+        </label>
+
+        <div class="form-footer">
+          <p id="form-error" class="form-error" role="alert" aria-live="polite"></p>
+          <p id="order-total" class="order-total">Total: 0</p>
+          <button id="form-submit" type="submit" class="primary-btn submit-btn">Create Order</button>
+        </div>
+      </form>
+    </section>
+
   </main>
 
   <script src="orders.js"></script>
