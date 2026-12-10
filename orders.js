@@ -1,48 +1,191 @@
 (function (global) {
   "use strict";
 
-  var STORAGE_KEY = "wife-orders:v1";
+  var STORAGE_KEY = "wife-orders:v2";
+  var LEGACY_KEY = "wife-orders:v1";
 
-  function createOrder(details, amount, paid, createdAt, id) {
-    var trimmed = String(details == null ? "" : details).trim();
-    if (!trimmed) {
-      throw new Error("Order details are required");
+  function normalizeFields(fields) {
+    fields = fields || {};
+    var customerName = typeof fields.customerName === "string" ? fields.customerName.trim() : "";
+    if (!customerName) {
+      throw new Error("Customer name is required");
     }
-    var amt = amount === undefined ? null : amount;
-    if (amt !== null && (!Number.isFinite(amt) || amt < 0)) {
-      throw new Error("Amount must be 0 or more");
+    if (!Array.isArray(fields.items) || fields.items.length === 0) {
+      throw new Error("At least one item is required");
     }
-    return { id: id, details: trimmed, amount: amt, paid: Boolean(paid), createdAt: createdAt };
+    var items = fields.items.map(function (item) {
+      item = item || {};
+      var name = typeof item.name === "string" ? item.name.trim() : "";
+      if (!name) {
+        throw new Error("Item name is required");
+      }
+      if (!Number.isFinite(item.qty) || item.qty <= 0) {
+        throw new Error("Quantity must be more than 0");
+      }
+      if (!Number.isFinite(item.price) || item.price < 0) {
+        throw new Error("Price must be 0 or more");
+      }
+      return { name: name, qty: item.qty, price: item.price };
+    });
+    var phone = fields.customerPhone == null ? null : String(fields.customerPhone).trim() || null;
+    return { customerName: customerName, customerPhone: phone, items: items, paid: Boolean(fields.paid) };
+  }
+
+  function createOrder(fields, createdAt, id) {
+    var n = normalizeFields(fields);
+    return {
+      id: id,
+      customerName: n.customerName,
+      customerPhone: n.customerPhone,
+      items: n.items,
+      paid: n.paid,
+      createdAt: createdAt,
+      updatedAt: createdAt
+    };
+  }
+
+  function updateOrder(orders, id, fields, updatedAt) {
+    var n = normalizeFields(fields);
+    return orders.map(function (o) {
+      if (o.id !== id) return o;
+      return {
+        id: o.id,
+        customerName: n.customerName,
+        customerPhone: n.customerPhone,
+        items: n.items,
+        paid: n.paid,
+        createdAt: o.createdAt,
+        updatedAt: updatedAt
+      };
+    });
+  }
+
+  function deleteOrder(orders, id) {
+    return orders.filter(function (o) { return o.id !== id; });
   }
 
   function togglePaid(order) {
     return Object.assign({}, order, { paid: !order.paid });
   }
 
+  function lineAmount(item) {
+    return item.qty * item.price;
+  }
+
+  function orderTotal(order) {
+    return (order.items || []).reduce(function (sum, item) { return sum + lineAmount(item); }, 0);
+  }
+
+  function paidTotal(orders) {
+    return orders.reduce(function (sum, o) { return sum + (o.paid ? orderTotal(o) : 0); }, 0);
+  }
+
+  function unpaidTotal(orders) {
+    return orders.reduce(function (sum, o) { return sum + (!o.paid ? orderTotal(o) : 0); }, 0);
+  }
+
+  function sortNewestFirst(orders) {
+    return orders.slice().sort(function (a, b) {
+      return String(b.createdAt).localeCompare(String(a.createdAt));
+    });
+  }
+
+  function filterOrders(orders, statusFilter, query) {
+    var q = String(query == null ? "" : query).trim().toLowerCase();
+    var filtered = orders.filter(function (o) {
+      if (statusFilter === "paid" && !o.paid) return false;
+      if (statusFilter === "unpaid" && o.paid) return false;
+      if (!q) return true;
+      if (String(o.customerName || "").toLowerCase().indexOf(q) !== -1) return true;
+      return (o.items || []).some(function (item) {
+        return String(item.name || "").toLowerCase().indexOf(q) !== -1;
+      });
+    });
+    return sortNewestFirst(filtered);
+  }
+
+  function listCustomers(orders) {
+    var byKey = {};
+    sortNewestFirst(orders).forEach(function (o) {
+      var name = String(o.customerName || "").trim();
+      if (!name) return;
+      var key = name.toLowerCase();
+      var phone = o.customerPhone ? String(o.customerPhone).trim() || null : null;
+      if (!byKey[key]) {
+        byKey[key] = { name: name, phone: phone };
+      } else if (byKey[key].phone == null && phone) {
+        byKey[key].phone = phone;
+      }
+    });
+    return Object.keys(byKey).map(function (k) { return byKey[k]; }).sort(function (a, b) {
+      return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+    });
+  }
+
+  function searchCustomers(orders, query) {
+    var q = String(query == null ? "" : query).trim().toLowerCase();
+    return listCustomers(orders).filter(function (c) {
+      return !q || c.name.toLowerCase().indexOf(q) !== -1;
+    });
+  }
+
   // Rebuilds one stored entry, or returns null if it is malformed.
-  // Storage is only ever written by this app, so anything that does not
-  // match the shape createOrder produces is corruption, not user data.
+  // Handles both V2 entries and legacy V1 entries (migrated on load).
   function sanitizeEntry(entry) {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) return null;
     if (typeof entry.id !== "string" || entry.id === "") return null;
-    if (typeof entry.details !== "string") return null;
-    var details = entry.details.trim();
-    if (!details) return null;
     if (typeof entry.createdAt !== "string" || entry.createdAt === "") return null;
-    var amount;
-    if (entry.amount == null) {
-      amount = null;
-    } else if (Number.isFinite(entry.amount) && entry.amount >= 0) {
-      amount = entry.amount;
-    } else {
-      return null;
+
+    if (Array.isArray(entry.items)) {
+      if (typeof entry.customerName !== "string" || !entry.customerName.trim()) return null;
+      var phone;
+      if (entry.customerPhone == null) {
+        phone = null;
+      } else if (typeof entry.customerPhone === "string") {
+        phone = entry.customerPhone.trim() || null;
+      } else {
+        return null;
+      }
+      if (entry.items.length === 0) return null;
+      var items = [];
+      for (var i = 0; i < entry.items.length; i++) {
+        var item = entry.items[i];
+        if (!item || typeof item !== "object" || Array.isArray(item)) return null;
+        if (typeof item.name !== "string" || !item.name.trim()) return null;
+        if (!Number.isFinite(item.qty) || item.qty <= 0) return null;
+        if (!Number.isFinite(item.price) || item.price < 0) return null;
+        items.push({ name: item.name.trim(), qty: item.qty, price: item.price });
+      }
+      return {
+        id: entry.id,
+        customerName: entry.customerName.trim(),
+        customerPhone: phone,
+        items: items,
+        paid: Boolean(entry.paid),
+        createdAt: entry.createdAt,
+        updatedAt: typeof entry.updatedAt === "string" && entry.updatedAt ? entry.updatedAt : entry.createdAt
+      };
     }
-    return { id: entry.id, details: details, amount: amount, paid: Boolean(entry.paid), createdAt: entry.createdAt };
+
+    // Legacy V1 shape: {id, details, amount, paid, createdAt}
+    if (typeof entry.details !== "string" || !entry.details.trim()) return null;
+    var legacyName = entry.details.trim();
+    var legacyPrice = Number.isFinite(entry.amount) && entry.amount >= 0 ? entry.amount : 0;
+    return {
+      id: entry.id,
+      customerName: legacyName,
+      customerPhone: null,
+      items: [{ name: legacyName, qty: 1, price: legacyPrice }],
+      paid: Boolean(entry.paid),
+      createdAt: entry.createdAt,
+      updatedAt: entry.createdAt
+    };
   }
 
   function loadOrders(storage) {
     try {
       var raw = storage.getItem(STORAGE_KEY);
+      if (raw == null) raw = storage.getItem(LEGACY_KEY);
       if (raw == null) return [];
       var parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
@@ -56,18 +199,6 @@
     storage.setItem(STORAGE_KEY, JSON.stringify(orders));
   }
 
-  function sortNewestFirst(orders) {
-    return orders.slice().sort(function (a, b) {
-      return String(b.createdAt).localeCompare(String(a.createdAt));
-    });
-  }
-
-  function unpaidTotal(orders) {
-    return orders.reduce(function (sum, o) {
-      return sum + (!o.paid && o.amount != null ? o.amount : 0);
-    }, 0);
-  }
-
   function csvField(value) {
     var s = String(value);
     if (/[",\n\r]/.test(s)) {
@@ -77,12 +208,17 @@
   }
 
   function toCsv(orders) {
-    var lines = ["date,details,amount,paid"];
+    var lines = ["date,customer,phone,items,total,paid"];
     orders.forEach(function (o) {
+      var itemsText = (o.items || []).map(function (item) {
+        return item.name + " x" + String(item.qty) + " @" + String(item.price);
+      }).join("; ");
       lines.push([
         csvField(String(o.createdAt).slice(0, 10)),
-        csvField(o.details),
-        csvField(o.amount == null ? "" : String(o.amount)),
+        csvField(o.customerName),
+        csvField(o.customerPhone || ""),
+        csvField(itemsText),
+        csvField(String(orderTotal(o))),
         csvField(o.paid ? "Paid" : "Unpaid")
       ].join(","));
     });
@@ -91,12 +227,21 @@
 
   var OrderBook = {
     STORAGE_KEY: STORAGE_KEY,
+    LEGACY_KEY: LEGACY_KEY,
     createOrder: createOrder,
+    updateOrder: updateOrder,
+    deleteOrder: deleteOrder,
     togglePaid: togglePaid,
+    lineAmount: lineAmount,
+    orderTotal: orderTotal,
+    paidTotal: paidTotal,
+    unpaidTotal: unpaidTotal,
+    sortNewestFirst: sortNewestFirst,
+    filterOrders: filterOrders,
+    listCustomers: listCustomers,
+    searchCustomers: searchCustomers,
     loadOrders: loadOrders,
     saveOrders: saveOrders,
-    sortNewestFirst: sortNewestFirst,
-    unpaidTotal: unpaidTotal,
     toCsv: toCsv
   };
 
