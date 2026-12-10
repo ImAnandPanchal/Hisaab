@@ -8,7 +8,7 @@
   var paidTotalEl = el("paid-total"), unpaidTotalEl = el("unpaid-total");
   var paidCountEl = el("paid-count"), unpaidCountEl = el("unpaid-count");
   var chipAllCount = el("chip-all-count"), chipPaidCount = el("chip-paid-count"), chipUnpaidCount = el("chip-unpaid-count");
-  var listSearch = el("list-search"), orderList = el("order-list"), listEmpty = el("list-empty");
+  var listSearch = el("list-search"), orderList = el("order-list"), listEmpty = el("list-empty"), showMoreBtn = el("show-more-btn");
   var exportBtn = el("export-btn");
 
   var detailBack = el("detail-back"), detailCustomer = el("detail-customer"), detailPhone = el("detail-phone");
@@ -27,6 +27,10 @@
   var editingId = null;
   var currentFilter = "all";
   var listQuery = "";
+  // Render cap: showing every order at once makes a 1,000-order page
+  // scroll at a few fps. Show the first page, load more on demand.
+  var LIST_PAGE_SIZE = 50;
+  var listLimit = LIST_PAGE_SIZE;
   var suggestionsOpen = false;
 
   function displayNumber(n) {
@@ -97,7 +101,13 @@
 
     listSearch.value = listQuery;
     clearOrderList();
-    var visible = OrderBook.filterOrders(orders, currentFilter, listQuery);
+    var matching = OrderBook.filterOrders(orders, currentFilter, listQuery);
+    var visible = matching.slice(0, listLimit);
+    var remaining = matching.length - visible.length;
+    showMoreBtn.hidden = remaining <= 0;
+    if (remaining > 0) {
+      showMoreBtn.textContent = "Show More (" + remaining + " remaining)";
+    }
     visible.forEach(function (o) {
       var li = document.createElement("li");
       var card = document.createElement("div");
@@ -479,12 +489,19 @@
   chips.forEach(function (chip) {
     chip.element.addEventListener("click", function () {
       currentFilter = chip.filter;
+      listLimit = LIST_PAGE_SIZE;
       renderList();
     });
   });
 
   listSearch.addEventListener("input", function () {
     listQuery = listSearch.value;
+    listLimit = LIST_PAGE_SIZE;
+    renderList();
+  });
+
+  showMoreBtn.addEventListener("click", function () {
+    listLimit += LIST_PAGE_SIZE;
     renderList();
   });
 

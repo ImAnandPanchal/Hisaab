@@ -6,7 +6,9 @@ what they ordered, and whether they have paid. It has four screens:
 - **List** — every order as a card, newest first, with **Paid** and
   **Unpaid** amount summary cards at the top. Filter chips (**All / Paid /
   Unpaid**) and a search box (customer or item name) narrow the list.
-  Tapping a card opens its detail page.
+  Tapping a card opens its detail page. The list shows the first 50
+  matching orders and a **Show More** button loads the next 50, so it
+  stays smooth even with a thousand orders.
 - **Detail** — the customer, phone number (tap to call), items with
   amounts, order total, and paid status. From here you can mark it paid,
   edit it, or delete it (after confirming).
