@@ -1,17 +1,40 @@
 (function () {
   "use strict";
 
-  var form = document.getElementById("order-form");
-  var detailsInput = document.getElementById("details");
-  var amountInput = document.getElementById("amount");
-  var paidCheckbox = document.getElementById("already-paid");
-  var errorLine = document.getElementById("form-error");
-  var totalLine = document.getElementById("unpaid-total");
-  var list = document.getElementById("order-list");
-  var emptyState = document.getElementById("empty-state");
-  var exportButton = document.getElementById("export-btn");
+  function el(id) { return document.getElementById(id); }
+
+  var viewList = el("view-list"), viewDetail = el("view-detail"), viewForm = el("view-form");
+  var newOrderBtn = el("new-order-btn");
+  var paidTotalEl = el("paid-total"), unpaidTotalEl = el("unpaid-total");
+  var paidCountEl = el("paid-count"), unpaidCountEl = el("unpaid-count");
+  var listSearch = el("list-search"), orderList = el("order-list"), listEmpty = el("list-empty");
+  var exportBtn = el("export-btn");
+
+  var detailBack = el("detail-back"), detailCustomer = el("detail-customer"), detailPhone = el("detail-phone");
+  var detailStatus = el("detail-status"), detailToggleBtn = el("detail-toggle-btn"), detailMeta = el("detail-meta");
+  var detailItems = el("detail-items"), detailTotal = el("detail-total");
+  var detailEditBtn = el("detail-edit-btn"), detailDeleteBtn = el("detail-delete-btn");
+  var deleteConfirmRow = el("delete-confirm-row"), deleteConfirmBtn = el("delete-confirm-btn"), deleteCancelBtn = el("delete-cancel-btn");
+
+  var formBack = el("form-back"), formTitle = el("form-title"), form = el("order-form");
+  var nameInput = el("customer-name"), suggestionsEl = el("customer-suggestions"), phoneInput = el("customer-phone");
+  var itemsList = el("items-list"), addItemBtn = el("add-item-btn");
+  var paidCheckbox = el("already-paid"), errorLine = el("form-error"), orderTotalEl = el("order-total"), submitBtn = el("form-submit");
 
   var orders = OrderBook.loadOrders(window.localStorage);
+  var selectedId = null;
+  var editingId = null;
+  var currentFilter = "all";
+  var listQuery = "";
+  var suggestionsOpen = false;
+
+  function displayNumber(n) {
+    return String(Number(n.toFixed(10)));
+  }
+
+  function countText(n) {
+    return n === 1 ? "1 order" : n + " orders";
+  }
 
   function generateId() {
     if (window.crypto && typeof window.crypto.randomUUID === "function") {
@@ -24,83 +47,421 @@
     return String(Date.now()) + "-" + Math.random().toString(36).slice(2);
   }
 
-  function saveAndRender() {
-    OrderBook.saveOrders(window.localStorage, orders);
-    render();
+  function findOrder(id) {
+    for (var i = 0; i < orders.length; i++) {
+      if (orders[i].id === id) return orders[i];
+    }
+    return null;
   }
 
-  function render() {
-    list.textContent = "";
-    OrderBook.sortNewestFirst(orders).forEach(function (order) {
-      var li = document.createElement("li");
-      if (order.paid) li.className = "paid";
+  function persist() {
+    OrderBook.saveOrders(window.localStorage, orders);
+  }
 
-      var details = document.createElement("p");
-      details.className = "order-details";
-      details.textContent = order.details;
-      li.appendChild(details);
+  function showView(name) {
+    viewList.hidden = name !== "list";
+    viewDetail.hidden = name !== "detail";
+    viewForm.hidden = name !== "form";
+    window.scrollTo(0, 0);
+  }
 
-      var meta = document.createElement("p");
-      meta.className = "order-meta";
-      var metaText = (order.amount == null ? "" : String(order.amount) + " · ") +
-        String(order.createdAt).slice(0, 10) + " · ";
-      meta.appendChild(document.createTextNode(metaText));
+  /* ---------- List view ---------- */
 
-      var status = document.createElement("span");
-      status.className = "status " + (order.paid ? "paid" : "unpaid");
-      status.textContent = order.paid ? "Paid" : "Unpaid";
-      meta.appendChild(status);
-      li.appendChild(meta);
+  var chips = [
+    { element: el("filter-all"), filter: "all" },
+    { element: el("filter-paid"), filter: "paid" },
+    { element: el("filter-unpaid"), filter: "unpaid" }
+  ];
 
-      var toggle = document.createElement("button");
-      toggle.type = "button";
-      toggle.className = "order-toggle";
-      toggle.textContent = order.paid ? "Mark Unpaid" : "Mark Paid";
-      toggle.addEventListener("click", function () {
-        for (var i = 0; i < orders.length; i++) {
-          if (orders[i].id === order.id) {
-            orders[i] = OrderBook.togglePaid(orders[i]);
-            break;
-          }
-        }
-        saveAndRender();
-      });
-      li.appendChild(toggle);
+  function renderList() {
+    var paidCount = 0, unpaidCount = 0;
+    orders.forEach(function (o) { if (o.paid) paidCount++; else unpaidCount++; });
+    paidTotalEl.textContent = displayNumber(OrderBook.paidTotal(orders));
+    unpaidTotalEl.textContent = displayNumber(OrderBook.unpaidTotal(orders));
+    paidCountEl.textContent = countText(paidCount);
+    unpaidCountEl.textContent = countText(unpaidCount);
 
-      list.appendChild(li);
+    chips.forEach(function (chip) {
+      var selected = chip.filter === currentFilter;
+      chip.element.className = "chip" + (selected ? " selected" : "");
+      chip.element.setAttribute("aria-pressed", String(selected));
     });
 
-    emptyState.hidden = orders.length > 0;
-    // toFixed(10) trims binary floating-point artefacts (e.g. 0.30000000000000004)
-    // while preserving any precision a person could type into the amount box.
-    totalLine.textContent = "Unpaid total: " + String(Number(OrderBook.unpaidTotal(orders).toFixed(10)));
+    listSearch.value = listQuery;
+    clearOrderList();
+    var visible = OrderBook.filterOrders(orders, currentFilter, listQuery);
+    visible.forEach(function (o) {
+      var li = document.createElement("li");
+      var card = document.createElement("button");
+      card.type = "button";
+      card.className = "order-card";
+
+      var top = document.createElement("span");
+      top.className = "card-top";
+      var customer = document.createElement("span");
+      customer.className = "card-customer";
+      customer.textContent = o.customerName;
+      var total = document.createElement("span");
+      total.className = "card-total";
+      total.textContent = displayNumber(OrderBook.orderTotal(o));
+      top.appendChild(customer);
+      top.appendChild(total);
+      card.appendChild(top);
+
+      var meta = document.createElement("span");
+      meta.className = "card-meta";
+      meta.appendChild(document.createTextNode(
+        (o.customerPhone ? o.customerPhone + " · " : "") + String(o.createdAt).slice(0, 10) + " · "
+      ));
+      var pill = document.createElement("span");
+      pill.className = "status " + (o.paid ? "paid" : "unpaid");
+      pill.textContent = o.paid ? "Paid" : "Unpaid";
+      meta.appendChild(pill);
+      card.appendChild(meta);
+
+      var items = document.createElement("span");
+      items.className = "card-items";
+      var first = o.items[0];
+      items.textContent = first.name + " x" + String(first.qty) +
+        (o.items.length > 1 ? " +" + (o.items.length - 1) + " more" : "");
+      card.appendChild(items);
+
+      card.addEventListener("click", function () { openDetail(o.id); });
+      li.appendChild(card);
+      orderList.appendChild(li);
+    });
+
+    if (visible.length === 0) {
+      listEmpty.hidden = false;
+      listEmpty.textContent = orders.length === 0
+        ? "No orders yet. Tap New Order to create one."
+        : "No orders match this filter.";
+    } else {
+      listEmpty.hidden = true;
+    }
+  }
+
+  function clearOrderList() {
+    orderList.textContent = "";
+  }
+
+  /* ---------- Detail view ---------- */
+
+  function openDetail(id) {
+    selectedId = id;
+    deleteConfirmRow.hidden = true;
+    var order = findOrder(id);
+    if (!order) {
+      renderList();
+      showView("list");
+      return;
+    }
+    renderDetail(order);
+    showView("detail");
+  }
+
+  function renderDetail(order) {
+    detailCustomer.textContent = order.customerName;
+
+    detailPhone.textContent = "";
+    if (order.customerPhone) {
+      var dialable = order.customerPhone.replace(/[^0-9+]/g, "");
+      if (dialable) {
+        var link = document.createElement("a");
+        link.href = "tel:" + dialable;
+        link.textContent = order.customerPhone;
+        detailPhone.appendChild(link);
+      } else {
+        detailPhone.textContent = order.customerPhone;
+      }
+    }
+
+    detailStatus.textContent = order.paid ? "Paid" : "Unpaid";
+    detailStatus.className = "status " + (order.paid ? "paid" : "unpaid");
+    detailToggleBtn.textContent = order.paid ? "Mark Unpaid" : "Mark Paid";
+    detailMeta.textContent = "Created " + String(order.createdAt).slice(0, 10) +
+      (order.updatedAt !== order.createdAt ? " · Edited " + String(order.updatedAt).slice(0, 10) : "");
+
+    detailItems.textContent = "";
+    order.items.forEach(function (item) {
+      var li = document.createElement("li");
+      li.className = "detail-item";
+      var name = document.createElement("span");
+      name.className = "detail-item-name";
+      name.textContent = item.name;
+      var qtyPrice = document.createElement("span");
+      qtyPrice.className = "detail-item-qtyprice";
+      qtyPrice.textContent = "x" + String(item.qty) + " @" + String(item.price);
+      var amount = document.createElement("span");
+      amount.className = "detail-item-amount";
+      amount.textContent = displayNumber(OrderBook.lineAmount(item));
+      li.appendChild(name);
+      li.appendChild(qtyPrice);
+      li.appendChild(amount);
+      detailItems.appendChild(li);
+    });
+
+    detailTotal.textContent = displayNumber(OrderBook.orderTotal(order));
+  }
+
+  detailBack.addEventListener("click", function () {
+    renderList();
+    showView("list");
+  });
+
+  detailToggleBtn.addEventListener("click", function () {
+    var order = findOrder(selectedId);
+    if (!order) return;
+    var toggled = OrderBook.togglePaid(order);
+    orders = orders.map(function (o) { return o.id === selectedId ? toggled : o; });
+    persist();
+    renderList();
+    renderDetail(toggled);
+  });
+
+  detailEditBtn.addEventListener("click", function () {
+    var order = findOrder(selectedId);
+    if (order) openEdit(order);
+  });
+
+  detailDeleteBtn.addEventListener("click", function () {
+    deleteConfirmRow.hidden = false;
+  });
+
+  deleteCancelBtn.addEventListener("click", function () {
+    deleteConfirmRow.hidden = true;
+  });
+
+  deleteConfirmBtn.addEventListener("click", function () {
+    orders = OrderBook.deleteOrder(orders, selectedId);
+    persist();
+    selectedId = null;
+    renderList();
+    showView("list");
+  });
+
+  /* ---------- Create / edit form ---------- */
+
+  function formRows() {
+    var rows = [];
+    for (var i = 0; i < itemsList.children.length; i++) {
+      rows.push(itemsList.children[i]);
+    }
+    return rows;
+  }
+
+  function buildItemRow(item) {
+    var row = document.createElement("div");
+    row.className = "item-row";
+
+    var nameInput = document.createElement("input");
+    nameInput.type = "text";
+    nameInput.className = "item-name-input";
+    nameInput.placeholder = "Item name";
+    nameInput.setAttribute("autocomplete", "off");
+    nameInput.value = item ? item.name : "";
+
+    var qtyInput = document.createElement("input");
+    qtyInput.type = "text";
+    qtyInput.className = "item-qty-input";
+    qtyInput.placeholder = "Qty";
+    qtyInput.setAttribute("inputmode", "decimal");
+    qtyInput.value = item ? String(item.qty) : "";
+
+    var priceInput = document.createElement("input");
+    priceInput.type = "text";
+    priceInput.className = "item-price-input";
+    priceInput.placeholder = "Price";
+    priceInput.setAttribute("inputmode", "decimal");
+    priceInput.value = item ? String(item.price) : "";
+
+    var lineTotal = document.createElement("span");
+    lineTotal.className = "item-line-total";
+    lineTotal.textContent = "0";
+
+    var removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "item-remove-btn";
+    removeBtn.textContent = "×";
+    removeBtn.setAttribute("aria-label", "Remove item");
+    removeBtn.addEventListener("click", function () {
+      if (itemsList.children.length <= 1) {
+        nameInput.value = "";
+        qtyInput.value = "";
+        priceInput.value = "";
+      } else {
+        itemsList.removeChild(row);
+      }
+      refreshFormTotal();
+    });
+
+    [nameInput, qtyInput, priceInput].forEach(function (input) {
+      input.addEventListener("input", refreshFormTotal);
+    });
+
+    row.nameInput = nameInput;
+    row.qtyInput = qtyInput;
+    row.priceInput = priceInput;
+    row.lineTotalEl = lineTotal;
+    row.removeBtn = removeBtn;
+
+    row.appendChild(nameInput);
+    row.appendChild(qtyInput);
+    row.appendChild(priceInput);
+    row.appendChild(lineTotal);
+    row.appendChild(removeBtn);
+    return row;
+  }
+
+  function refreshFormTotal() {
+    var sum = 0;
+    formRows().forEach(function (row) {
+      var line = (Number(row.qtyInput.value) || 0) * (Number(row.priceInput.value) || 0);
+      row.lineTotalEl.textContent = displayNumber(line);
+      sum += line;
+    });
+    orderTotalEl.textContent = "Total: " + displayNumber(sum);
+  }
+
+  function closeSuggestions() {
+    suggestionsOpen = false;
+    suggestionsEl.hidden = true;
+  }
+
+  function renderSuggestions() {
+    if (!suggestionsOpen) {
+      suggestionsEl.hidden = true;
+      return;
+    }
+    var matches = OrderBook.searchCustomers(orders, nameInput.value).slice(0, 8);
+    suggestionsEl.textContent = "";
+    matches.forEach(function (customer) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "suggestion-btn";
+      btn.textContent = customer.name + (customer.phone ? " · " + customer.phone : "");
+      btn.addEventListener("pointerdown", function (event) {
+        if (event && event.preventDefault) event.preventDefault();
+        nameInput.value = customer.name;
+        phoneInput.value = customer.phone || "";
+        closeSuggestions();
+      });
+      suggestionsEl.appendChild(btn);
+    });
+    suggestionsEl.hidden = matches.length === 0;
+  }
+
+  nameInput.addEventListener("focus", function () {
+    suggestionsOpen = true;
+    renderSuggestions();
+  });
+  nameInput.addEventListener("input", function () {
+    suggestionsOpen = true;
+    renderSuggestions();
+  });
+  nameInput.addEventListener("blur", closeSuggestions);
+
+  function openCreate() {
+    editingId = null;
+    formTitle.textContent = "New Order";
+    submitBtn.textContent = "Create Order";
+    nameInput.value = "";
+    phoneInput.value = "";
+    errorLine.textContent = "";
+    paidCheckbox.checked = false;
+    closeSuggestions();
+    itemsList.textContent = "";
+    itemsList.appendChild(buildItemRow());
+    refreshFormTotal();
+    showView("form");
+  }
+
+  function openEdit(order) {
+    editingId = order.id;
+    selectedId = order.id;
+    formTitle.textContent = "Edit Order";
+    submitBtn.textContent = "Save Changes";
+    nameInput.value = order.customerName;
+    phoneInput.value = order.customerPhone || "";
+    errorLine.textContent = "";
+    paidCheckbox.checked = order.paid;
+    closeSuggestions();
+    itemsList.textContent = "";
+    order.items.forEach(function (item) {
+      itemsList.appendChild(buildItemRow(item));
+    });
+    refreshFormTotal();
+    showView("form");
   }
 
   form.addEventListener("submit", function (event) {
     event.preventDefault();
-    var rawAmount = amountInput.value.trim();
-    var amount = rawAmount === "" ? null : Number(rawAmount);
-    var order;
+    var fields = {
+      customerName: nameInput.value,
+      customerPhone: phoneInput.value,
+      items: formRows().map(function (row) {
+        return {
+          name: row.nameInput.value,
+          qty: Number(row.qtyInput.value),
+          price: Number(row.priceInput.value)
+        };
+      }),
+      paid: paidCheckbox.checked
+    };
+    var now = new Date().toISOString();
+    var saved;
     try {
-      order = OrderBook.createOrder(
-        detailsInput.value,
-        amount,
-        paidCheckbox.checked,
-        new Date().toISOString(),
-        generateId()
-      );
+      if (editingId) {
+        orders = OrderBook.updateOrder(orders, editingId, fields, now);
+        saved = findOrder(editingId);
+      } else {
+        saved = OrderBook.createOrder(fields, now, generateId());
+        orders = OrderBook.sortNewestFirst([saved].concat(orders));
+      }
     } catch (e) {
       errorLine.textContent = e.message;
       return;
     }
     errorLine.textContent = "";
-    orders = OrderBook.sortNewestFirst([order].concat(orders));
-    saveAndRender();
-    form.reset();
+    closeSuggestions();
+    persist();
+    renderList();
+    openDetail(saved.id);
   });
 
-  exportButton.addEventListener("click", function () {
-    var csv = "\uFEFF" + OrderBook.toCsv(orders);
+  formBack.addEventListener("click", function () {
+    closeSuggestions();
+    if (editingId) {
+      openDetail(selectedId);
+    } else {
+      renderList();
+      showView("list");
+    }
+  });
+
+  addItemBtn.addEventListener("click", function () {
+    itemsList.appendChild(buildItemRow());
+    refreshFormTotal();
+  });
+
+  /* ---------- List page events ---------- */
+
+  newOrderBtn.addEventListener("click", openCreate);
+
+  chips.forEach(function (chip) {
+    chip.element.addEventListener("click", function () {
+      currentFilter = chip.filter;
+      renderList();
+    });
+  });
+
+  listSearch.addEventListener("input", function () {
+    listQuery = listSearch.value;
+    renderList();
+  });
+
+  exportBtn.addEventListener("click", function () {
+    var csv = "\uFEFF" + OrderBook.toCsv(OrderBook.sortNewestFirst(orders));
     var blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
     var url = URL.createObjectURL(blob);
     var link = document.createElement("a");
@@ -114,5 +475,6 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   });
 
-  render();
+  renderList();
+  showView("list");
 })();
