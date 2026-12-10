@@ -3,20 +3,38 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>My Orders</title>
+  <meta name="description" content="Hisaab — a simple order ledger for small businesses. Record who ordered, what they ordered, and who has paid.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FBF7F0">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1A1411">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Hisaab">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%239A3412'/%3E%3Ctext x='32' y='44' font-family='Georgia,serif' font-size='34' fill='%23FFF7ED' text-anchor='middle'%3EH%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Calistoga&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <title>Hisaab — Orders &amp; Payments</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <main class="container">
 
     <!-- List view -->
-    <section id="view-list">
-      <div class="app-header">
-        <div class="header-row">
-          <h1>Orders</h1>
-          <button id="new-order-btn" type="button" class="primary-btn">+ New Order</button>
+    <section id="view-list" aria-label="Orders">
+      <header class="app-header">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="8.5" y1="7" x2="16" y2="7"/><line x1="8.5" y1="11" x2="13" y2="11"/></svg>
+          </span>
+          <div class="brand-text">
+            <h1>Hisaab</h1>
+            <p class="today-line" id="today-line">Orders &amp; Payments</p>
+          </div>
         </div>
-      </div>
+        <button id="new-order-btn" type="button" class="primary-btn new-order-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>New Order</span>
+        </button>
+      </header>
 
       <div class="summary-grid">
         <div class="summary-card paid-card">
@@ -37,91 +55,163 @@
         </div>
       </div>
 
-      <div class="filter-row" role="group" aria-label="Filter orders by status">
-        <button id="filter-all" type="button" class="chip selected" data-filter="all" aria-pressed="true">All <span class="chip-count" id="chip-all-count"></span></button>
-        <button id="filter-paid" type="button" class="chip" data-filter="paid" aria-pressed="false">Paid <span class="chip-count" id="chip-paid-count"></span></button>
-        <button id="filter-unpaid" type="button" class="chip" data-filter="unpaid" aria-pressed="false">Unpaid <span class="chip-count" id="chip-unpaid-count"></span></button>
+      <div class="collect-card">
+        <div class="collect-head">
+          <span class="collect-label">Collected so far</span>
+          <span class="collect-text" id="collect-text">—</span>
+        </div>
+        <div class="collect-track" aria-hidden="true"><span class="collect-bar" id="collect-bar"></span></div>
       </div>
 
-      <label for="list-search">Search orders</label>
+      <div class="list-head">
+        <h2 class="list-title">Your orders</h2>
+        <p class="result-count" id="result-count" aria-live="polite"></p>
+      </div>
+
+      <div class="filter-row segment" role="group" aria-label="Filter orders by status">
+        <button id="filter-all" type="button" class="chip selected" data-filter="all" aria-pressed="true"><span class="chip-label">All</span><span class="chip-count" id="chip-all-count"></span></button>
+        <button id="filter-paid" type="button" class="chip" data-filter="paid" aria-pressed="false"><span class="chip-label">Paid</span><span class="chip-count" id="chip-paid-count"></span></button>
+        <button id="filter-unpaid" type="button" class="chip" data-filter="unpaid" aria-pressed="false"><span class="chip-label">Unpaid</span><span class="chip-count" id="chip-unpaid-count"></span></button>
+      </div>
+
+      <label class="visually-hidden" for="list-search">Search orders by customer or item</label>
       <div class="search-wrap">
-        <span class="search-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg></span>
-        <input id="list-search" type="text" placeholder="Customer or item name" autocomplete="off">
+        <span class="search-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg></span>
+        <input id="list-search" type="search" placeholder="Search customer or item…" autocomplete="off">
+        <button id="search-clear" type="button" class="search-clear" aria-label="Clear search" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="5" y1="5" x2="19" y2="19"/><line x1="19" y1="5" x2="5" y2="19"/></svg>
+        </button>
       </div>
 
-      <p id="list-empty" class="empty-state">No orders yet. Tap New Order to create one.</p>
+      <div id="list-empty" class="empty-state" hidden>
+        <span class="empty-icon" aria-hidden="true">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><polyline points="9 9.5 11 11.5 15.5 6.5"/></svg>
+        </span>
+        <p id="list-empty-text" class="empty-text">No orders yet. Tap New Order to create one.</p>
+        <p class="empty-hint">Everything is saved on this phone — no account needed.</p>
+      </div>
       <ul id="order-list"></ul>
       <button id="show-more-btn" type="button" class="secondary-btn show-more-btn" hidden>Show More</button>
 
-      <button id="export-btn" type="button" class="secondary-btn">Export Backup</button>
+      <div class="backup-card">
+        <div class="backup-text">
+          <h3 class="backup-title">Keep a backup</h3>
+          <p class="backup-hint">Orders live only on this phone. Export a CSV to keep them safe.</p>
+        </div>
+        <button id="export-btn" type="button" class="secondary-btn export-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>Export Backup</span>
+        </button>
+      </div>
+
+      <p class="app-foot">Hisaab · stored on this phone</p>
     </section>
 
     <!-- Detail view -->
-    <section id="view-detail" hidden>
-      <button id="detail-back" type="button" class="back-btn">← Orders</button>
+    <section id="view-detail" hidden aria-label="Order details">
+      <button id="detail-back" type="button" class="back-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="14.5 5.5 8 12 14.5 18.5"/></svg>
+        <span>All orders</span>
+      </button>
 
-      <h2 id="detail-customer"></h2>
-      <div id="detail-phone" class="detail-phone"></div>
+      <div class="detail-hero">
+        <div class="detail-hero-top">
+          <span id="detail-avatar" class="avatar avatar-lg" aria-hidden="true">?</span>
+          <div class="detail-identity">
+            <h2 id="detail-customer"></h2>
+            <div id="detail-phone" class="detail-phone"></div>
+          </div>
+        </div>
 
-      <div class="detail-status-row">
-        <span id="detail-status" class="status unpaid">Unpaid</span>
-        <button id="detail-toggle-btn" type="button" class="primary-btn">Mark Paid</button>
+        <div class="detail-status-row">
+          <span id="detail-status" class="status unpaid">Unpaid</span>
+          <button id="detail-toggle-btn" type="button" class="primary-btn">Mark Paid</button>
+        </div>
+
+        <p id="detail-meta" class="detail-meta"></p>
       </div>
 
-      <p id="detail-meta" class="detail-meta"></p>
-
-      <ul id="detail-items"></ul>
-      <div class="detail-total-row">
-        <span>Total</span>
-        <span id="detail-total"></span>
+      <div class="receipt-card">
+        <ul id="detail-items"></ul>
+        <div class="detail-total-row">
+          <span>Total</span>
+          <span id="detail-total"></span>
+        </div>
       </div>
 
       <div class="detail-actions">
-        <button id="detail-edit-btn" type="button" class="secondary-btn">Edit</button>
-        <button id="detail-delete-btn" type="button" class="danger-btn">Delete</button>
+        <button id="detail-edit-btn" type="button" class="secondary-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
+          <span>Edit</span>
+        </button>
+        <button id="detail-delete-btn" type="button" class="danger-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+          <span>Delete</span>
+        </button>
       </div>
 
-      <div id="delete-confirm-row" class="delete-confirm" hidden>
-        <p>Delete this order?</p>
+      <div id="delete-confirm-row" class="delete-confirm" hidden role="alert">
+        <p>Delete this order? This cannot be undone.</p>
         <div class="delete-confirm-actions">
-          <button id="delete-confirm-btn" type="button" class="danger-btn">Delete</button>
-          <button id="delete-cancel-btn" type="button" class="secondary-btn">Cancel</button>
+          <button id="delete-confirm-btn" type="button" class="danger-btn">Yes, delete</button>
+          <button id="delete-cancel-btn" type="button" class="secondary-btn">Keep it</button>
         </div>
       </div>
     </section>
 
     <!-- Create / edit form view -->
-    <section id="view-form" hidden>
-      <button id="form-back" type="button" class="back-btn">← Back</button>
-      <h2 id="form-title">New Order</h2>
+    <section id="view-form" hidden aria-label="Order form">
+      <button id="form-back" type="button" class="back-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><polyline points="14.5 5.5 8 12 14.5 18.5"/></svg>
+        <span>Back</span>
+      </button>
+      <h2 id="form-title" class="form-heading">New Order</h2>
+      <p class="form-sub">Who ordered, what they ordered — and whether they've paid.</p>
 
       <form id="order-form" novalidate>
-        <section class="form-card">
-          <h3 class="section-title">Customer</h3>
+        <section class="form-card" aria-labelledby="customer-heading">
+          <div class="section-head">
+            <span class="section-num" aria-hidden="true">1</span>
+            <h3 class="section-title" id="customer-heading">Customer</h3>
+          </div>
           <div class="field-wrap">
             <label for="customer-name">Customer name</label>
-            <input id="customer-name" type="text" placeholder="Customer name" autocomplete="off">
+            <input id="customer-name" type="text" placeholder="e.g. Asha Sharma" autocomplete="off">
             <div id="customer-suggestions" class="suggestions" hidden></div>
+            <p class="field-hint">Start typing — past customers fill in automatically.</p>
           </div>
 
-          <label for="customer-phone">Phone (optional)</label>
+          <label for="customer-phone">Phone <span class="optional">(optional)</span></label>
           <input id="customer-phone" type="tel" inputmode="tel" placeholder="Phone number">
+          <p class="field-hint">Tap-to-call appears on the order page.</p>
         </section>
 
-        <section class="form-card">
-          <h3 class="section-title">Items</h3>
+        <section class="form-card" aria-labelledby="items-heading">
+          <div class="section-head">
+            <span class="section-num" aria-hidden="true">2</span>
+            <h3 class="section-title" id="items-heading">Items</h3>
+          </div>
           <div id="items-list"></div>
-          <button id="add-item-btn" type="button" class="add-item-btn">+ Add item</button>
+          <button id="add-item-btn" type="button" class="add-item-btn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>Add item</span>
+          </button>
 
           <label class="checkbox-row" for="already-paid">
             <input id="already-paid" type="checkbox">
-            <span>Already paid?</span>
+            <span class="switch-text">
+              <span class="switch-label">Already paid</span>
+              <span class="switch-hint">Money received for this order</span>
+            </span>
           </label>
         </section>
 
         <div class="form-footer">
           <p id="form-error" class="form-error" role="alert" aria-live="polite" tabindex="-1"></p>
-          <p id="order-total" class="order-total">Total: ₹0</p>
+          <div class="order-total-row">
+            <span class="order-total-label">Total</span>
+            <span id="order-total" class="order-total">₹0</span>
+          </div>
           <button id="form-submit" type="submit" class="primary-btn submit-btn">Create Order</button>
         </div>
       </form>

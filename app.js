@@ -8,10 +8,12 @@
   var paidTotalEl = el("paid-total"), unpaidTotalEl = el("unpaid-total");
   var paidCountEl = el("paid-count"), unpaidCountEl = el("unpaid-count");
   var chipAllCount = el("chip-all-count"), chipPaidCount = el("chip-paid-count"), chipUnpaidCount = el("chip-unpaid-count");
-  var listSearch = el("list-search"), orderList = el("order-list"), listEmpty = el("list-empty"), showMoreBtn = el("show-more-btn");
+  var listSearch = el("list-search"), orderList = el("order-list"), listEmpty = el("list-empty"), listEmptyText = el("list-empty-text"), showMoreBtn = el("show-more-btn");
+  var searchClear = el("search-clear"), todayLine = el("today-line");
+  var collectBar = el("collect-bar"), collectText = el("collect-text"), resultCount = el("result-count");
   var exportBtn = el("export-btn");
 
-  var detailBack = el("detail-back"), detailCustomer = el("detail-customer"), detailPhone = el("detail-phone");
+  var detailBack = el("detail-back"), detailCustomer = el("detail-customer"), detailPhone = el("detail-phone"), detailAvatar = el("detail-avatar");
   var detailStatus = el("detail-status"), detailToggleBtn = el("detail-toggle-btn"), detailMeta = el("detail-meta");
   var detailItems = el("detail-items"), detailTotal = el("detail-total");
   var detailEditBtn = el("detail-edit-btn"), detailDeleteBtn = el("detail-delete-btn");
@@ -43,6 +45,17 @@
 
   function countText(n) {
     return n === 1 ? "1 order" : n + " orders";
+  }
+
+  function fmtDate(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return String(iso).slice(0, 10);
+    return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  }
+
+  function initialOf(name) {
+    var t = String(name || "").trim();
+    return t ? t.charAt(0).toUpperCase() : "?";
   }
 
   function generateId() {
@@ -85,8 +98,18 @@
   function renderList() {
     var paidCount = 0, unpaidCount = 0;
     orders.forEach(function (o) { if (o.paid) paidCount++; else unpaidCount++; });
-    paidTotalEl.textContent = rupee(OrderBook.paidTotal(orders));
-    unpaidTotalEl.textContent = rupee(OrderBook.unpaidTotal(orders));
+    var paidSum = OrderBook.paidTotal(orders);
+    var unpaidSum = OrderBook.unpaidTotal(orders);
+    paidTotalEl.textContent = rupee(paidSum);
+    unpaidTotalEl.textContent = rupee(unpaidSum);
+    var grandTotal = paidSum + unpaidSum;
+    var collectedPct = grandTotal > 0 ? Math.round((paidSum / grandTotal) * 100) : 0;
+    if (collectBar) collectBar.style.width = collectedPct + "%";
+    if (collectText) {
+      collectText.textContent = orders.length === 0
+        ? "No orders yet"
+        : collectedPct + "% collected · " + rupee(grandTotal) + " total";
+    }
     paidCountEl.textContent = countText(paidCount);
     unpaidCountEl.textContent = countText(unpaidCount);
     chipAllCount.textContent = "(" + orders.length + ")";
@@ -100,9 +123,15 @@
     });
 
     listSearch.value = listQuery;
+    if (searchClear) searchClear.hidden = !listQuery;
     clearOrderList();
     var matching = OrderBook.filterOrders(orders, currentFilter, listQuery);
     var visible = matching.slice(0, listLimit);
+    if (resultCount) {
+      resultCount.textContent = matching.length === 0
+        ? ""
+        : "Showing " + visible.length + " of " + matching.length;
+    }
     var remaining = matching.length - visible.length;
     showMoreBtn.hidden = remaining <= 0;
     if (remaining > 0) {
@@ -118,20 +147,31 @@
 
       var top = document.createElement("span");
       top.className = "card-top";
+      var idBlock = document.createElement("span");
+      idBlock.className = "card-id-block";
+      var avatar = document.createElement("span");
+      avatar.className = "avatar";
+      avatar.setAttribute("aria-hidden", "true");
+      avatar.textContent = initialOf(o.customerName);
+      var texts = document.createElement("span");
+      texts.className = "card-texts";
       var customer = document.createElement("span");
       customer.className = "card-customer";
       customer.textContent = o.customerName;
+      texts.appendChild(customer);
+      idBlock.appendChild(avatar);
+      idBlock.appendChild(texts);
       var total = document.createElement("span");
       total.className = "card-total";
       total.textContent = rupee(OrderBook.orderTotal(o));
-      top.appendChild(customer);
+      top.appendChild(idBlock);
       top.appendChild(total);
       main.appendChild(top);
 
       var meta = document.createElement("span");
       meta.className = "card-meta";
       meta.appendChild(document.createTextNode(
-        (o.customerPhone ? o.customerPhone + " · " : "") + String(o.createdAt).slice(0, 10) + " · "
+        (o.customerPhone ? o.customerPhone + " · " : "") + fmtDate(o.createdAt) + " · "
       ));
       var pill = document.createElement("span");
       pill.className = "status " + (o.paid ? "paid" : "unpaid");
@@ -151,7 +191,7 @@
       var markBtn = document.createElement("button");
       markBtn.type = "button";
       markBtn.className = o.paid ? "mark-btn mark-unpaid-btn" : "mark-btn mark-paid-btn";
-      markBtn.textContent = o.paid ? "Mark Unpaid" : "✓ Mark as Paid";
+      markBtn.textContent = o.paid ? "Mark Unpaid" : "Mark as Paid";
       markBtn.addEventListener("click", function () {
         orders = orders.map(function (current) {
           return current.id === o.id ? OrderBook.togglePaid(current) : current;
@@ -168,7 +208,7 @@
 
     if (visible.length === 0) {
       listEmpty.hidden = false;
-      listEmpty.textContent = orders.length === 0
+      listEmptyText.textContent = orders.length === 0
         ? "No orders yet. Tap New Order to create one."
         : "No orders match this filter.";
     } else {
@@ -197,6 +237,7 @@
 
   function renderDetail(order) {
     detailCustomer.textContent = order.customerName;
+    if (detailAvatar) detailAvatar.textContent = initialOf(order.customerName);
 
     detailPhone.textContent = "";
     if (order.customerPhone) {
@@ -214,8 +255,8 @@
     detailStatus.textContent = order.paid ? "Paid" : "Unpaid";
     detailStatus.className = "status " + (order.paid ? "paid" : "unpaid");
     detailToggleBtn.textContent = order.paid ? "Mark Unpaid" : "Mark Paid";
-    detailMeta.textContent = "Created " + String(order.createdAt).slice(0, 10) +
-      (order.updatedAt !== order.createdAt ? " · Edited " + String(order.updatedAt).slice(0, 10) : "");
+    detailMeta.textContent = "Created " + fmtDate(order.createdAt) +
+      (order.updatedAt !== order.createdAt ? " · Edited " + fmtDate(order.updatedAt) : "");
 
     detailItems.textContent = "";
     order.items.forEach(function (item) {
@@ -358,7 +399,7 @@
       row.lineTotalEl.textContent = rupee(line);
       sum += line;
     });
-    orderTotalEl.textContent = "Total: " + rupee(sum);
+    orderTotalEl.textContent = rupee(sum);
   }
 
   function closeSuggestions() {
@@ -501,6 +542,15 @@
     renderList();
   });
 
+  if (searchClear) {
+    searchClear.addEventListener("click", function () {
+      listQuery = "";
+      listLimit = LIST_PAGE_SIZE;
+      renderList();
+      listSearch.focus();
+    });
+  }
+
   showMoreBtn.addEventListener("click", function () {
     listLimit += LIST_PAGE_SIZE;
     renderList();
@@ -512,7 +562,7 @@
     var url = URL.createObjectURL(blob);
     var link = document.createElement("a");
     link.href = url;
-    link.download = "orders-backup.csv";
+    link.download = "hisaab-backup.csv";
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -521,6 +571,9 @@
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
   });
 
+  if (todayLine) {
+    todayLine.textContent = new Date().toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" });
+  }
   renderList();
   showView("list");
 })();

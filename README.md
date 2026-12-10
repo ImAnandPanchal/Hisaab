@@ -1,11 +1,14 @@
-# My Orders
+# Hisaab — Orders & Payments
 
 A tiny, free web page for recording orders on one phone — who ordered,
-what they ordered, and whether they have paid. It has four screens:
+what they ordered, and whether they have paid. (Renamed from "My Orders";
+your saved orders are untouched — see *Upgrading* below.) It has three
+screens:
 
 - **List** — every order as a card, newest first, with **Paid** and
-  **Unpaid** amount summary cards at the top. Filter chips (**All / Paid /
-  Unpaid**) and a search box (customer or item name) narrow the list.
+  **Unpaid** amount summary cards at the top and a *Collected so far*
+  progress bar. Filter chips (**All / Paid / Unpaid**) and a search box
+  (customer or item name) narrow the list.
   Tapping a card opens its detail page. The list shows the first 50
   matching orders and a **Show More** button loads the next 50, so it
   stays smooth even with a thousand orders.
@@ -49,7 +52,7 @@ They are not uploaded anywhere. That means:
 - Losing the phone, or clearing the browser's site data, loses any orders
   that haven't been backed up.
 - To back up, tap **Export Backup** now and then. It downloads
-  `orders-backup.csv` with columns
+  `hisaab-backup.csv` with columns
   `date,customer,phone,items,total,paid`, which opens in any spreadsheet
   app. Save it somewhere safe (e.g. in a messages/cloud folder you trust).
 
@@ -62,9 +65,13 @@ They are not uploaded anywhere. That means:
 - Amounts are shown with the ₹ (Indian rupee) sign in the app. The CSV
   export deliberately keeps plain numbers without the sign, so spreadsheet
   formulas can still sum them.
-- The `frontend-design` and `ui-ux-pro-max` skills were unavailable in
-  the environment where these redesigns were built; the visual designs
-  follow the design principles spelled out in the specs instead.
+- Design: the UI follows the `ui-ux-pro-max` skill's generated design
+  system, persisted at `design-system/hisaab/MASTER.md` — warm
+  terracotta + emerald palette, Calistoga display type with Inter for
+  UI, light/dark themes, and reduced-motion support. Fonts load from
+  Google Fonts when online and fall back to system fonts offline.
+- Renaming the app does **not** move your data: orders keep their
+  existing on-phone storage key, so an upgrade keeps every order.
 
 ## Upgrading from the earlier version
 
