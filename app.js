@@ -96,9 +96,11 @@
     var visible = OrderBook.filterOrders(orders, currentFilter, listQuery);
     visible.forEach(function (o) {
       var li = document.createElement("li");
-      var card = document.createElement("button");
-      card.type = "button";
+      var card = document.createElement("div");
       card.className = "order-card";
+      var main = document.createElement("button");
+      main.type = "button";
+      main.className = "card-main";
 
       var top = document.createElement("span");
       top.className = "card-top";
@@ -110,7 +112,7 @@
       total.textContent = rupee(OrderBook.orderTotal(o));
       top.appendChild(customer);
       top.appendChild(total);
-      card.appendChild(top);
+      main.appendChild(top);
 
       var meta = document.createElement("span");
       meta.className = "card-meta";
@@ -121,16 +123,31 @@
       pill.className = "status " + (o.paid ? "paid" : "unpaid");
       pill.textContent = o.paid ? "Paid" : "Unpaid";
       meta.appendChild(pill);
-      card.appendChild(meta);
+      main.appendChild(meta);
 
       var items = document.createElement("span");
       items.className = "card-items";
       var first = o.items[0];
       items.textContent = first.name + " x" + String(first.qty) +
         (o.items.length > 1 ? " +" + (o.items.length - 1) + " more" : "");
-      card.appendChild(items);
+      main.appendChild(items);
 
-      card.addEventListener("click", function () { openDetail(o.id); });
+      main.addEventListener("click", function () { openDetail(o.id); });
+
+      var markBtn = document.createElement("button");
+      markBtn.type = "button";
+      markBtn.className = o.paid ? "mark-btn mark-unpaid-btn" : "mark-btn mark-paid-btn";
+      markBtn.textContent = o.paid ? "Mark Unpaid" : "Mark as Paid";
+      markBtn.addEventListener("click", function () {
+        orders = orders.map(function (current) {
+          return current.id === o.id ? OrderBook.togglePaid(current) : current;
+        });
+        persist();
+        renderList();
+      });
+
+      card.appendChild(main);
+      card.appendChild(markBtn);
       li.appendChild(card);
       orderList.appendChild(li);
     });
