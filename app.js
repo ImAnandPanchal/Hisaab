@@ -513,7 +513,7 @@
     qtyInput.placeholder = "Qty";
     qtyInput.setAttribute("inputmode", "decimal");
     qtyInput.setAttribute("aria-label", "Quantity");
-    qtyInput.value = item ? String(item.qty) : "";
+    qtyInput.value = item ? String(item.qty) : "1";
 
     var priceInput = document.createElement("input");
     priceInput.type = "text";
@@ -535,7 +535,7 @@
     removeBtn.addEventListener("click", function () {
       if (itemsList.children.length <= 1) {
         nameInput.value = "";
-        qtyInput.value = "";
+        qtyInput.value = "1";
         priceInput.value = "";
       } else {
         itemsList.removeChild(row);
