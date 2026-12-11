@@ -36,13 +36,25 @@ Each item row is a name, a quantity, and a price; the line amount
 (qty × price) and the order total calculate as you type. Use
 **+ Add item** for more rows and the × button on a row to remove it.
 
-## Putting it on the home screen
+## Putting it on the home screen (it's an installable PWA)
 
-1. Open the hosted link in the phone's browser.
-2. **Android (Chrome):** tap the ⋮ menu → *Add to Home screen*.
-3. **iPhone (Safari):** tap the Share button → *Add to Home Screen*.
+Hisaab is a progressive web app: after the first online visit it is
+cached on the phone, so it opens instantly and works fully offline —
+orders were already stored locally, and any cloud-sync changes queue
+until the connection returns.
 
-After that it opens like a normal app, straight to the order list.
+- **Android (Chrome) / desktop:** when the browser offers installation,
+  an **Install the app** card appears at the bottom of the order
+  list — tap **Install**. (Or use the browser menu's *Install app* /
+  *Add to Home screen*.)
+- **iPhone (Safari):** tap the Share button → *Add to Home Screen*.
+  The install card shows these steps, since Safari has no install
+  prompt for us to trigger.
+
+After that it opens like a normal app, full-screen with no browser
+bars, straight to the order list. New versions update automatically
+in the background — you never need to reinstall. Note the first
+visit does need to be online once, so the app shell can be cached.
 
 ## Cloud sync & backups — please read
 
@@ -66,6 +78,11 @@ Either way, keep backing up: tap **Export Backup** now and then. It downloads
   sync after sign-in, but a free Supabase project pauses after ~7 inactive
   days (one dashboard click restores it, data intact) and has no automatic
   backups — keep using Export Backup.
+- The installed app needs one online visit (on the new phone/browser)
+  before it works offline, and updating the service worker's cache
+  version (`CACHE_VERSION` in `sw.js`) is only needed if the precache
+  list itself changes incompatibly — normal code deploys roll out on
+  their own.
 - Typing a customer's name with a different spelling than before (e.g.
   "Asha" vs "Asha R") creates a separate suggestion entry next time.
 - Amounts are shown with the ₹ (Indian rupee) sign in the app. The CSV
@@ -89,7 +106,9 @@ single line item at the old amount. Nothing needs to be done.
 
 The app is plain static files — `index.html`, `styles.css`, `app.js`,
 `orders.js`, plus `supabase-config.js`, `supabase-client.js`, and
-`supabase-sync.js` for the optional cloud backend — with no build step. Pick whichever free
+`supabase-sync.js` for the optional cloud backend, and `pwa.js`,
+`sw.js`, `manifest.webmanifest`, and `icons/` for the installable
+offline (PWA) support — with no build step. Pick whichever free
 host account already exists:
 
 - **GitHub Pages:** push this repo to GitHub, then in the repo's
@@ -105,7 +124,9 @@ Either way the running cost is £0.
 
 Serve the folder with any static server, e.g. `npx serve .`, then open the
 shown address. (Opening `index.html` directly as a file may not save orders
-in every browser.)
+in every browser, and the offline/install features need the page served
+from `http://localhost` or HTTPS — service workers don't run from
+`file://` URLs. The app itself still works there, just not installable.)
 
 Logic tests (customers, line items, totals, filters, migration, CSV
 export) use Node's built-in test runner — no installs needed:

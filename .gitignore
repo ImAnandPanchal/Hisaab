@@ -1,0 +1,37 @@
+# Hisaab — static PWA, no build step.
+# Note: supabase-config.js IS tracked on purpose (empty/public anon key,
+# protected by Row Level Security). Never put a service_role key in it.
+
+# Local agent/tooling state (not project source)
+.opencode/
+.superpowers/
+
+# Dependencies & test coverage (only if installed locally, e.g. `npx serve .`)
+node_modules/
+coverage/
+.nyc_output/
+
+# Environment / secrets — never commit real keys
+.env
+.env.*
+!.env.example
+
+# Backup exports contain customer/order data (see README: Export Backup)
+hisaab-backup*.csv
+
+# Logs & temp files
+*.log
+*.tmp
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~

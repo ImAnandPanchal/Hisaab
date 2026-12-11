@@ -9,6 +9,6 @@
 // Leave both empty to run in local-only mode (orders stay on this phone).
 
 window.HISAAB_CONFIG = {
-  url: "",
-  anonKey: ""
+  url: "https://moevgkmkbhiibajnkzod.supabase.co",
+  anonKey: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1vZXZna21rYmhpaWJham5rem9kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MzU2MzUsImV4cCI6MjExMjUxMTYzNX0.FWDmgH4o2Cc2T3U25Khix3YbcI1-mvnADatIP7mIY6k"
 };
