@@ -10,10 +10,20 @@ create table if not exists public.orders (
   customer_phone text,
   items         jsonb not null default '[]'::jsonb,
   paid          boolean not null default false,
+  payment_method text,
   created_at    timestamptz not null,
   updated_at    timestamptz not null,
   owner_id      uuid not null default auth.uid() references auth.users (id) on delete cascade
 );
+
+-- How a paid order was settled ('cash' / 'online'); null for unpaid
+-- orders and for paid orders recorded before this column existed.
+-- The ALTER makes this file safe to re-run against an existing table.
+alter table public.orders add column if not exists payment_method text;
+
+alter table public.orders drop constraint if exists orders_payment_method_check;
+alter table public.orders add constraint orders_payment_method_check
+  check (payment_method is null or payment_method in ('cash', 'online'));
 
 create index if not exists orders_owner_created_idx
   on public.orders (owner_id, created_at desc);

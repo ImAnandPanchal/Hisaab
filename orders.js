@@ -4,6 +4,41 @@
   var STORAGE_KEY = "wife-orders:v2";
   var LEGACY_KEY = "wife-orders:v1";
 
+  // How a paid order was settled: "cash" or "online" (e.g. UPI/card).
+  // null when unpaid, and also for paid orders recorded before this field
+  // existed — their method is unknown, not invented.
+  var PAYMENT_METHODS = ["cash", "online"];
+
+  // Returns "cash"/"online" (lowercased) or null for empty input.
+  // Throws for any other non-empty value. Callers that only need to
+  // sanitize stored data use storedPaymentMethod() instead.
+  function normalizePaymentMethod(value) {
+    if (value == null) return null;
+    var v = String(value).trim().toLowerCase();
+    if (!v) return null;
+    if (PAYMENT_METHODS.indexOf(v) === -1) {
+      throw new Error("Payment method must be Cash or Online");
+    }
+    return v;
+  }
+
+  function storedPaymentMethod(value) {
+    if (value == null) return null;
+    var v = String(value).trim().toLowerCase();
+    return PAYMENT_METHODS.indexOf(v) !== -1 ? v : null;
+  }
+
+  // A method only exists on a paid order; unpaid always clears it.
+  function paymentMethodFor(paid, value) {
+    return paid ? normalizePaymentMethod(value) : null;
+  }
+
+  function paymentMethodLabel(method) {
+    if (method === "cash") return "Cash";
+    if (method === "online") return "Online";
+    return "";
+  }
+
   function normalizeFields(fields) {
     fields = fields || {};
     var customerName = typeof fields.customerName === "string" ? fields.customerName.trim() : "";
@@ -28,7 +63,8 @@
       return { name: name, qty: item.qty, price: item.price };
     });
     var phone = fields.customerPhone == null ? null : String(fields.customerPhone).trim() || null;
-    return { customerName: customerName, customerPhone: phone, items: items, paid: Boolean(fields.paid) };
+    var paid = Boolean(fields.paid);
+    return { customerName: customerName, customerPhone: phone, items: items, paid: paid, paymentMethod: paymentMethodFor(paid, fields.paymentMethod) };
   }
 
   function createOrder(fields, createdAt, id) {
@@ -39,6 +75,7 @@
       customerPhone: n.customerPhone,
       items: n.items,
       paid: n.paid,
+      paymentMethod: n.paymentMethod,
       createdAt: createdAt,
       updatedAt: createdAt
     };
@@ -54,6 +91,7 @@
         customerPhone: n.customerPhone,
         items: n.items,
         paid: n.paid,
+        paymentMethod: n.paymentMethod,
         createdAt: o.createdAt,
         updatedAt: updatedAt
       };
@@ -64,8 +102,14 @@
     return orders.filter(function (o) { return o.id !== id; });
   }
 
-  function togglePaid(order) {
-    return Object.assign({}, order, { paid: !order.paid });
+  // Marking paid records how the money arrived (pass "cash"/"online");
+  // marking unpaid always clears it. The caller picks the method in the
+  // UI — omitting it keeps the old one-click behaviour (method null).
+  function togglePaid(order, paymentMethod) {
+    if (order.paid) {
+      return Object.assign({}, order, { paid: false, paymentMethod: null });
+    }
+    return Object.assign({}, order, { paid: true, paymentMethod: normalizePaymentMethod(paymentMethod) });
   }
 
   function lineAmount(item) {
@@ -82,6 +126,19 @@
 
   function unpaidTotal(orders) {
     return orders.reduce(function (sum, o) { return sum + (!o.paid ? orderTotal(o) : 0); }, 0);
+  }
+
+  // Paid amounts split by how the money arrived, so cash in hand and
+  // online receipts can be reconciled separately. Paid orders recorded
+  // before paymentMethod existed land in "unknown".
+  function totalsByPaymentMethod(orders) {
+    var totals = { cash: 0, online: 0, unknown: 0 };
+    (orders || []).forEach(function (o) {
+      if (!o.paid) return;
+      var m = storedPaymentMethod(o.paymentMethod);
+      totals[m || "unknown"] += orderTotal(o);
+    });
+    return totals;
   }
 
   function sortNewestFirst(orders) {
@@ -170,6 +227,7 @@
         customerPhone: phone,
         items: items,
         paid: Boolean(entry.paid),
+        paymentMethod: Boolean(entry.paid) ? storedPaymentMethod(entry.paymentMethod) : null,
         createdAt: entry.createdAt,
         updatedAt: typeof entry.updatedAt === "string" && entry.updatedAt ? entry.updatedAt : entry.createdAt
       };
@@ -185,6 +243,7 @@
       customerPhone: null,
       items: [{ name: legacyName, qty: 1, price: legacyPrice }],
       paid: Boolean(entry.paid),
+      paymentMethod: null,
       createdAt: entry.createdAt,
       updatedAt: entry.createdAt
     };
@@ -221,7 +280,7 @@
   }
 
   function toCsv(orders) {
-    var lines = ["date,customer,phone,items,total,paid"];
+    var lines = ["date,customer,phone,items,total,paid,payment_method"];
     orders.forEach(function (o) {
       var itemsText = (o.items || []).map(function (item) {
         return item.name + " x" + String(item.qty) + " @" + String(item.price);
@@ -232,7 +291,8 @@
         csvField(o.customerPhone || ""),
         csvField(itemsText),
         csvField(plainNumber(orderTotal(o))),
-        csvField(o.paid ? "Paid" : "Unpaid")
+        csvField(o.paid ? "Paid" : "Unpaid"),
+        csvField(o.paid ? paymentMethodLabel(storedPaymentMethod(o.paymentMethod)) : "")
       ].join(","));
     });
     return lines.join("\n") + "\n";
@@ -241,6 +301,9 @@
   var OrderBook = {
     STORAGE_KEY: STORAGE_KEY,
     LEGACY_KEY: LEGACY_KEY,
+    PAYMENT_METHODS: PAYMENT_METHODS.slice(),
+    normalizePaymentMethod: normalizePaymentMethod,
+    paymentMethodLabel: paymentMethodLabel,
     createOrder: createOrder,
     updateOrder: updateOrder,
     deleteOrder: deleteOrder,
@@ -249,6 +312,7 @@
     orderTotal: orderTotal,
     paidTotal: paidTotal,
     unpaidTotal: unpaidTotal,
+    totalsByPaymentMethod: totalsByPaymentMethod,
     sortNewestFirst: sortNewestFirst,
     filterOrders: filterOrders,
     listCustomers: listCustomers,

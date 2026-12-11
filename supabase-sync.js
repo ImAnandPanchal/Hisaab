@@ -8,6 +8,15 @@
   var DIRTY_KEY = "hisaab:dirty:v1";
   var TOMBSTONE_KEY = "hisaab:deleted:v1";
 
+  // Only "cash"/"online" on a paid order survive the trip; anything else
+  // (unpaid, legacy null, unexpected value) becomes null rather than
+  // failing the whole upsert against the column check constraint.
+  function storedPaymentMethod(paid, value) {
+    if (!paid || value == null) return null;
+    var v = String(value).trim().toLowerCase();
+    return v === "cash" || v === "online" ? v : null;
+  }
+
   function toRow(order, ownerId) {
     return {
       id: order.id,
@@ -15,6 +24,7 @@
       customer_phone: order.customerPhone || null,
       items: order.items || [],
       paid: Boolean(order.paid),
+      payment_method: storedPaymentMethod(order.paid, order.paymentMethod),
       created_at: order.createdAt,
       updated_at: order.updatedAt,
       owner_id: ownerId
@@ -28,6 +38,7 @@
       customerPhone: row.customer_phone || null,
       items: Array.isArray(row.items) ? row.items : [],
       paid: Boolean(row.paid),
+      paymentMethod: storedPaymentMethod(row.paid, row.payment_method),
       createdAt: row.created_at,
       updatedAt: row.updated_at
     };

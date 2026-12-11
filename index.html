@@ -70,6 +70,7 @@
             <p class="summary-label">Paid</p>
             <p class="summary-amount" id="paid-total">₹0</p>
             <p class="summary-count" id="paid-count"></p>
+            <p class="summary-count paid-breakdown" id="paid-breakdown" hidden></p>
           </div>
         </div>
         <div class="summary-card unpaid-card">
@@ -178,6 +179,16 @@
           <button id="detail-toggle-btn" type="button" class="primary-btn">Mark Paid</button>
         </div>
 
+        <div id="detail-payment-row" class="detail-payment-row" hidden>
+          <p class="detail-payment-label" id="detail-payment-label">How was payment received?</p>
+          <div class="detail-payment-actions">
+            <button id="detail-payment-cash" type="button" class="payment-choice-btn" data-payment-method="cash">Cash</button>
+            <button id="detail-payment-online" type="button" class="payment-choice-btn" data-payment-method="online">Online</button>
+            <button id="detail-payment-cancel" type="button" class="secondary-btn detail-payment-cancel">Cancel</button>
+          </div>
+        </div>
+        <p id="detail-payment-method" class="detail-payment-method" hidden></p>
+
         <p id="detail-meta" class="detail-meta"></p>
       </div>
 
@@ -254,6 +265,15 @@
               <span class="switch-hint">Money received for this order</span>
             </span>
           </label>
+
+          <div id="payment-method-row" class="payment-method-row" hidden>
+            <span class="payment-method-label" id="payment-method-label">How was payment received?</span>
+            <div class="segment payment-method-segment" role="group" aria-labelledby="payment-method-label">
+              <button id="payment-method-cash" type="button" class="chip payment-method-option" data-payment-method="cash" aria-pressed="false">Cash</button>
+              <button id="payment-method-online" type="button" class="chip payment-method-option" data-payment-method="online" aria-pressed="false">Online</button>
+            </div>
+            <p class="field-hint">Required for paid orders, so cash and online receipts can be told apart.</p>
+          </div>
         </section>
 
         <div class="form-footer">

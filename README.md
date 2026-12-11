@@ -7,20 +7,25 @@ screens:
 
 - **List** — every order as a card, newest first, with **Paid** and
   **Unpaid** amount summary cards at the top and a *Collected so far*
-  progress bar. Filter chips (**All / Paid / Unpaid**) and a search box
+  progress bar. The Paid card also splits the amount into **Cash** and
+  **Online** totals (plus any older paid orders whose method was never
+  recorded). Filter chips (**All / Paid / Unpaid**) and a search box
   (customer or item name) narrow the list.
   Tapping a card opens its detail page. The list shows the first 50
   matching orders and a **Show More** button loads the next 50, so it
   stays smooth even with a thousand orders.
 - **Detail** — the customer, phone number (tap to call), items with
-  amounts, order total, and paid status. From here you can mark it paid,
-  edit it, or delete it (after confirming).
+  amounts, order total, and paid status. From here you can mark it paid
+  (choosing **Cash** or **Online**), edit it, or delete it (after
+  confirming).
 - **New Order / Edit form** — customer name and phone, line items
   (name × quantity × price, with the total worked out automatically), and
-  a paid toggle.
+  a paid toggle. Ticking **Already paid** asks how the payment was
+  received — Cash or Online — and that choice is required to save.
 
 There are no accounts, passwords, or online payments. "Paid" is just a
-label you flip when the money arrives.
+label you flip when the money arrives, together with whether it arrived
+in cash or online.
 
 ## Customers: type a name once
 
@@ -68,7 +73,7 @@ only on that phone, as before.
 
 Either way, keep backing up: tap **Export Backup** now and then. It downloads
   `hisaab-backup.csv` with columns
-  `date,customer,phone,items,total,paid`, which opens in any spreadsheet
+  `date,customer,phone,items,total,paid,payment_method`, which opens in any spreadsheet
   app. Save it somewhere safe (e.g. in a messages/cloud folder you trust).
 
 ## Known limits
@@ -101,6 +106,17 @@ Either way, keep backing up: tap **Export Backup** now and then. It downloads
 Orders saved by the first version migrate automatically the first time
 this version loads: the old free text becomes the customer name and a
 single line item at the old amount. Nothing needs to be done.
+
+Paid orders saved before payment methods existed simply show as **Paid**
+with no Cash/Online label ("Method not recorded" in the summary) — open
+the order and pick Cash or Online to fill it in; nothing is guessed.
+
+If cloud sync (Supabase) is configured, re-run
+[`supabase/schema.sql`](supabase/schema.sql) once in the Supabase SQL
+Editor when deploying this change: it adds the `payment_method` column.
+Until then cloud sync reports an error (orders stay safe on the phone and
+retry), because uploads now include that column. Local-only installs
+need nothing.
 
 ## Deploying it (free, no build step)
 

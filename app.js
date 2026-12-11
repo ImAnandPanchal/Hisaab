@@ -8,7 +8,7 @@
   var accountEmail = el("account-email"), accountStatus = el("account-status"), syncBtn = el("sync-btn"), signoutBtn = el("signout-btn");
   var newOrderBtn = el("new-order-btn");
   var paidTotalEl = el("paid-total"), unpaidTotalEl = el("unpaid-total");
-  var paidCountEl = el("paid-count"), unpaidCountEl = el("unpaid-count");
+  var paidCountEl = el("paid-count"), unpaidCountEl = el("unpaid-count"), paidBreakdownEl = el("paid-breakdown");
   var chipAllCount = el("chip-all-count"), chipPaidCount = el("chip-paid-count"), chipUnpaidCount = el("chip-unpaid-count");
   var listSearch = el("list-search"), orderList = el("order-list"), listEmpty = el("list-empty"), listEmptyText = el("list-empty-text"), showMoreBtn = el("show-more-btn");
   var searchClear = el("search-clear"), todayLine = el("today-line");
@@ -17,6 +17,7 @@
 
   var detailBack = el("detail-back"), detailCustomer = el("detail-customer"), detailPhone = el("detail-phone"), detailAvatar = el("detail-avatar");
   var detailStatus = el("detail-status"), detailToggleBtn = el("detail-toggle-btn"), detailMeta = el("detail-meta");
+  var detailPaymentRow = el("detail-payment-row"), detailPaymentCash = el("detail-payment-cash"), detailPaymentOnline = el("detail-payment-online"), detailPaymentCancel = el("detail-payment-cancel"), detailPaymentMethod = el("detail-payment-method");
   var detailItems = el("detail-items"), detailTotal = el("detail-total");
   var detailEditBtn = el("detail-edit-btn"), detailDeleteBtn = el("detail-delete-btn");
   var deleteConfirmRow = el("delete-confirm-row"), deleteConfirmBtn = el("delete-confirm-btn"), deleteCancelBtn = el("delete-cancel-btn");
@@ -25,6 +26,7 @@
   var nameInput = el("customer-name"), suggestionsEl = el("customer-suggestions"), phoneInput = el("customer-phone");
   var itemsList = el("items-list"), addItemBtn = el("add-item-btn");
   var paidCheckbox = el("already-paid"), errorLine = el("form-error"), orderTotalEl = el("order-total"), submitBtn = el("form-submit");
+  var paymentMethodRow = el("payment-method-row"), paymentMethodCash = el("payment-method-cash"), paymentMethodOnline = el("payment-method-online");
 
   var orders = OrderBook.loadOrders(window.localStorage);
 
@@ -72,6 +74,10 @@
   var LIST_PAGE_SIZE = 50;
   var listLimit = LIST_PAGE_SIZE;
   var suggestionsOpen = false;
+  // Id of the list card whose Cash/Online chooser is open, and the payment
+  // method picked in the create/edit form (null = none picked yet).
+  var payChoiceId = null;
+  var formPaymentMethod = null;
 
   function displayNumber(n) {
     return String(Number(n.toFixed(10)));
@@ -94,6 +100,33 @@
   function initialOf(name) {
     var t = String(name || "").trim();
     return t ? t.charAt(0).toUpperCase() : "?";
+  }
+
+  // "Cash" / "Online" for a paid order with a recorded method, else "".
+  function paymentLabel(order) {
+    return order.paid ? OrderBook.paymentMethodLabel(order.paymentMethod) : "";
+  }
+
+  function statusText(order) {
+    if (!order.paid) return "Unpaid";
+    var label = paymentLabel(order);
+    return label ? "Paid · " + label : "Paid";
+  }
+
+  // Mark (or re-mark) an order paid with the chosen method. Works both
+  // for unpaid -> paid and for recording a method on an older paid order.
+  function markPaidWithMethod(order, method) {
+    var updated = Object.assign({}, order, {
+      paid: true,
+      paymentMethod: OrderBook.normalizePaymentMethod(method)
+    });
+    updated.updatedAt = new Date().toISOString();
+    orders = orders.map(function (current) {
+      return current.id === order.id ? updated : current;
+    });
+    persist();
+    queueOrder(updated);
+    return updated;
   }
 
   function generateId() {
@@ -274,6 +307,15 @@
     }
     paidCountEl.textContent = countText(paidCount);
     unpaidCountEl.textContent = countText(unpaidCount);
+    if (paidBreakdownEl) {
+      var byMethod = OrderBook.totalsByPaymentMethod(orders);
+      var breakdownParts = [];
+      if (byMethod.cash > 0) breakdownParts.push("Cash " + rupee(byMethod.cash));
+      if (byMethod.online > 0) breakdownParts.push("Online " + rupee(byMethod.online));
+      if (byMethod.unknown > 0) breakdownParts.push("Method not recorded " + rupee(byMethod.unknown));
+      paidBreakdownEl.textContent = breakdownParts.join(" · ");
+      paidBreakdownEl.hidden = breakdownParts.length === 0;
+    }
     chipAllCount.textContent = "(" + orders.length + ")";
     chipPaidCount.textContent = "(" + paidCount + ")";
     chipUnpaidCount.textContent = "(" + unpaidCount + ")";
@@ -337,7 +379,7 @@
       ));
       var pill = document.createElement("span");
       pill.className = "status " + (o.paid ? "paid" : "unpaid");
-      pill.textContent = o.paid ? "Paid" : "Unpaid";
+      pill.textContent = statusText(o);
       meta.appendChild(pill);
       main.appendChild(meta);
 
@@ -350,23 +392,66 @@
 
       main.addEventListener("click", function () { openDetail(o.id); });
 
-      var markBtn = document.createElement("button");
-      markBtn.type = "button";
-      markBtn.className = o.paid ? "mark-btn mark-unpaid-btn" : "mark-btn mark-paid-btn";
-      markBtn.textContent = o.paid ? "Mark Unpaid" : "Mark as Paid";
-      markBtn.addEventListener("click", function () {
-        var toggled = OrderBook.togglePaid(o);
-        toggled.updatedAt = new Date().toISOString();
-        orders = orders.map(function (current) {
-          return current.id === o.id ? toggled : current;
-        });
-        persist();
-        queueOrder(toggled);
-        renderList();
-      });
-
       card.appendChild(main);
-      card.appendChild(markBtn);
+
+      if (!o.paid && payChoiceId === o.id) {
+        // Marking paid needs the method: Cash or Online, picked here.
+        var choice = document.createElement("div");
+        choice.className = "card-payment-choice";
+        var choiceLabel = document.createElement("span");
+        choiceLabel.className = "card-payment-label";
+        choiceLabel.textContent = "How was payment received?";
+        choice.appendChild(choiceLabel);
+        var choiceActions = document.createElement("div");
+        choiceActions.className = "card-payment-actions";
+        ["cash", "online"].forEach(function (method) {
+          var choiceBtn = document.createElement("button");
+          choiceBtn.type = "button";
+          choiceBtn.className = "payment-choice-btn card-payment-btn";
+          choiceBtn.textContent = OrderBook.paymentMethodLabel(method);
+          choiceBtn.setAttribute("data-payment-choice", o.id);
+          choiceBtn.addEventListener("click", function () {
+            payChoiceId = null;
+            markPaidWithMethod(o, method);
+            renderList();
+          });
+          choiceActions.appendChild(choiceBtn);
+        });
+        var choiceCancel = document.createElement("button");
+        choiceCancel.type = "button";
+        choiceCancel.className = "secondary-btn card-payment-cancel";
+        choiceCancel.textContent = "Cancel";
+        choiceCancel.addEventListener("click", function () {
+          payChoiceId = null;
+          renderList();
+        });
+        choiceActions.appendChild(choiceCancel);
+        choice.appendChild(choiceActions);
+        card.appendChild(choice);
+      } else {
+        var markBtn = document.createElement("button");
+        markBtn.type = "button";
+        markBtn.className = o.paid ? "mark-btn mark-unpaid-btn" : "mark-btn mark-paid-btn";
+        markBtn.textContent = o.paid ? "Mark Unpaid" : "Mark as Paid";
+        markBtn.setAttribute("data-payment-choice-target", o.id);
+        markBtn.addEventListener("click", function () {
+          if (!o.paid) {
+            payChoiceId = o.id;
+            renderList();
+            focusPaymentChoice(o.id);
+            return;
+          }
+          var toggled = OrderBook.togglePaid(o);
+          toggled.updatedAt = new Date().toISOString();
+          orders = orders.map(function (current) {
+            return current.id === o.id ? toggled : current;
+          });
+          persist();
+          queueOrder(toggled);
+          renderList();
+        });
+        card.appendChild(markBtn);
+      }
       li.appendChild(card);
       orderList.appendChild(li);
     });
@@ -383,6 +468,18 @@
 
   function clearOrderList() {
     orderList.textContent = "";
+  }
+
+  // Move keyboard/screen-reader focus to the first Cash/Online button of
+  // the card whose chooser just opened.
+  function focusPaymentChoice(orderId) {
+    var buttons = orderList.querySelectorAll("[data-payment-choice]");
+    for (var i = 0; i < buttons.length; i++) {
+      if (buttons[i].getAttribute("data-payment-choice") === orderId) {
+        buttons[i].focus();
+        return;
+      }
+    }
   }
 
   /* ---------- Detail view ---------- */
@@ -417,9 +514,17 @@
       }
     }
 
-    detailStatus.textContent = order.paid ? "Paid" : "Unpaid";
+    detailStatus.textContent = statusText(order);
     detailStatus.className = "status " + (order.paid ? "paid" : "unpaid");
     detailToggleBtn.textContent = order.paid ? "Mark Unpaid" : "Mark Paid";
+    // Older paid orders may have no recorded method — offer Cash/Online
+    // right here so it can be filled in without a full edit.
+    var label = paymentLabel(order);
+    detailPaymentMethod.hidden = !order.paid;
+    detailPaymentMethod.textContent = order.paid
+      ? (label ? "Payment received in " + label : "Paid — payment method not recorded. Choose Cash or Online below.")
+      : "";
+    detailPaymentRow.hidden = !(order.paid && !label);
     detailMeta.textContent = "Created " + fmtDate(order.createdAt) +
       (order.updatedAt !== order.createdAt ? " · Edited " + fmtDate(order.updatedAt) : "");
 
@@ -453,6 +558,12 @@
   detailToggleBtn.addEventListener("click", function () {
     var order = findOrder(selectedId);
     if (!order) return;
+    if (!order.paid) {
+      // Ask Cash or Online first; nothing changes until one is picked.
+      detailPaymentRow.hidden = false;
+      detailPaymentCash.focus();
+      return;
+    }
     var toggled = OrderBook.togglePaid(order);
     toggled.updatedAt = new Date().toISOString();
     orders = orders.map(function (o) { return o.id === selectedId ? toggled : o; });
@@ -460,6 +571,21 @@
     queueOrder(toggled);
     renderList();
     renderDetail(toggled);
+  });
+
+  [detailPaymentCash, detailPaymentOnline].forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var order = findOrder(selectedId);
+      if (!order) return;
+      var updated = markPaidWithMethod(order, btn.getAttribute("data-payment-method"));
+      renderList();
+      renderDetail(updated);
+    });
+  });
+
+  detailPaymentCancel.addEventListener("click", function () {
+    detailPaymentRow.hidden = true;
+    detailToggleBtn.focus();
   });
 
   detailEditBtn.addEventListener("click", function () {
@@ -571,6 +697,30 @@
     orderTotalEl.textContent = rupee(sum);
   }
 
+  function setFormPaymentMethod(method) {
+    formPaymentMethod = method ? OrderBook.normalizePaymentMethod(method) : null;
+    [[paymentMethodCash, "cash"], [paymentMethodOnline, "online"]].forEach(function (pair) {
+      var selected = formPaymentMethod === pair[1];
+      pair[0].className = "chip payment-method-option" + (selected ? " selected" : "");
+      pair[0].setAttribute("aria-pressed", String(selected));
+    });
+  }
+
+  function syncPaymentMethodRow() {
+    paymentMethodRow.hidden = !paidCheckbox.checked;
+  }
+
+  paidCheckbox.addEventListener("change", function () {
+    if (!paidCheckbox.checked) setFormPaymentMethod(null);
+    syncPaymentMethodRow();
+  });
+
+  [paymentMethodCash, paymentMethodOnline].forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      setFormPaymentMethod(btn.getAttribute("data-payment-method"));
+    });
+  });
+
   function closeSuggestions() {
     suggestionsOpen = false;
     suggestionsEl.hidden = true;
@@ -617,6 +767,8 @@
     phoneInput.value = "";
     errorLine.textContent = "";
     paidCheckbox.checked = false;
+    setFormPaymentMethod(null);
+    syncPaymentMethodRow();
     closeSuggestions();
     itemsList.textContent = "";
     itemsList.appendChild(buildItemRow());
@@ -633,6 +785,8 @@
     phoneInput.value = order.customerPhone || "";
     errorLine.textContent = "";
     paidCheckbox.checked = order.paid;
+    setFormPaymentMethod(order.paid ? order.paymentMethod : null);
+    syncPaymentMethodRow();
     closeSuggestions();
     itemsList.textContent = "";
     order.items.forEach(function (item) {
@@ -644,6 +798,11 @@
 
   form.addEventListener("submit", function (event) {
     event.preventDefault();
+    if (paidCheckbox.checked && !formPaymentMethod) {
+      errorLine.textContent = "Paid orders need a payment method — choose Cash or Online.";
+      paymentMethodCash.focus();
+      return;
+    }
     var fields = {
       customerName: nameInput.value,
       customerPhone: phoneInput.value,
@@ -654,7 +813,8 @@
           price: Number(row.priceInput.value)
         };
       }),
-      paid: paidCheckbox.checked
+      paid: paidCheckbox.checked,
+      paymentMethod: paidCheckbox.checked ? formPaymentMethod : null
     };
     var now = new Date().toISOString();
     var saved;

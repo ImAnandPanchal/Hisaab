@@ -3,9 +3,9 @@ const assert = require("node:assert/strict");
 const Sync = require("../supabase-sync.js");
 const OrderBook = require("../orders.js");
 
-const mk = (id, updatedAt, paid = false) => ({
+const mk = (id, updatedAt, paid = false, paymentMethod = null) => ({
   id, customerName: "Cust " + id, customerPhone: null,
-  items: [{ name: "Item", qty: 1, price: 10 }], paid,
+  items: [{ name: "Item", qty: 1, price: 10 }], paid, paymentMethod,
   createdAt: "2026-12-10T09:00:00.000Z", updatedAt
 });
 
@@ -14,13 +14,20 @@ test("toRow/fromRow round-trip maps camelCase <-> snake_case", () => {
   const row = Sync.toRow(o, "owner-1");
   assert.deepEqual(row, {
     id: "r1", customer_name: "Asha", customer_phone: "123",
-    items: [{ name: "Candle", qty: 2, price: 5 }], paid: true,
+    items: [{ name: "Candle", qty: 2, price: 5 }], paid: true, payment_method: null,
     created_at: "2026-12-10T09:00:00.000Z", updated_at: "2026-12-10T09:00:00.000Z",
     owner_id: "owner-1"
   });
   assert.deepEqual(Sync.fromRow(row), o);
   assert.equal(Sync.fromRow({ ...row, customer_phone: null }).customerPhone, null);
   assert.deepEqual(Sync.fromRow({ ...row, items: null }).items, []);
+  // A recorded method round-trips; it is only kept on paid orders.
+  const online = OrderBook.createOrder({ customerName: "Asha", customerPhone: "123", items: [{ name: "Candle", qty: 2, price: 5 }], paid: true, paymentMethod: "online" }, "2026-12-10T09:00:00.000Z", "r2");
+  assert.equal(Sync.toRow(online, "owner-1").payment_method, "online");
+  assert.deepEqual(Sync.fromRow(Sync.toRow(online, "owner-1")), { ...online, id: "r2" });
+  assert.equal(Sync.fromRow({ ...Sync.toRow(online, "owner-1"), paid: false }).paymentMethod, null);
+  assert.equal(Sync.fromRow({ ...Sync.toRow(online, "owner-1"), payment_method: "card" }).paymentMethod, null);
+  assert.equal(Sync.toRow({ ...online, paid: false }, "owner-1").payment_method, null);
 });
 
 test("mergeOrders: local-only orders are kept and pushed (first-login migration)", () => {

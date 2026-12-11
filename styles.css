@@ -312,6 +312,7 @@ section:not([hidden]) { animation: view-in 0.28s ease both; }
 .paid-card .summary-amount { color: var(--green-ink); }
 .unpaid-card .summary-amount { color: var(--amber); }
 .summary-count { margin: 0; font-size: 0.85rem; color: var(--muted); min-height: 1.1em; }
+.paid-breakdown { overflow-wrap: anywhere; font-weight: 600; color: var(--ink-2); }
 
 .collect-card {
   background: var(--surface);
@@ -515,6 +516,22 @@ section:not([hidden]) { animation: view-in 0.28s ease both; }
 .mark-paid-btn:hover { background: var(--accent-hover); }
 .mark-unpaid-btn { background: var(--surface-2); color: var(--ink); border: 1px solid var(--border); }
 
+.payment-choice-btn {
+  min-height: 48px;
+  border-radius: 14px;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--accent-2), var(--accent));
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(6, 95, 70, 0.24);
+}
+.payment-choice-btn:hover { background: var(--accent-hover); }
+
+.card-payment-choice { margin-top: 12px; }
+.card-payment-label { display: block; font-weight: 700; font-size: 0.92rem; margin-bottom: 8px; }
+.card-payment-actions { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; }
+.card-payment-actions .payment-choice-btn { width: auto; margin: 0; }
+.card-payment-cancel { min-height: 48px; }
+
 .show-more-btn { width: 100%; min-height: 52px; margin-top: 14px; border-radius: 999px; }
 
 /* ---------- Backup card ---------- */
@@ -577,6 +594,12 @@ section:not([hidden]) { animation: view-in 0.28s ease both; }
 .detail-status-row .status { font-size: 0.92rem; padding: 9px 15px; }
 .detail-status-row .primary-btn { flex: 1; min-height: 52px; border-radius: 16px; }
 .detail-meta { color: var(--muted); font-size: 0.9rem; margin: 12px 0 0; }
+.detail-payment-method { margin: 10px 0 0; color: var(--ink-2); font-size: 0.92rem; font-weight: 600; }
+.detail-payment-row { margin-top: 14px; }
+.detail-payment-label { margin: 0 0 8px; font-weight: 700; font-size: 0.95rem; }
+.detail-payment-actions { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; }
+.detail-payment-actions .payment-choice-btn { min-height: 52px; border-radius: 16px; }
+.detail-payment-cancel { min-height: 52px; border-radius: 16px; }
 
 .receipt-card {
   background: var(--surface);
@@ -785,6 +808,11 @@ section:not([hidden]) { animation: view-in 0.28s ease both; }
   outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
+.payment-method-row { margin-top: 14px; }
+.payment-method-label { display: block; font-weight: 700; font-size: 0.95rem; margin-bottom: 8px; }
+.payment-method-segment { margin: 0; }
+.payment-method-row .field-hint { margin-top: 8px; }
+
 .switch-text { display: flex; flex-direction: column; }
 .switch-label { font-weight: 700; font-size: 1.02rem; color: var(--ink); }
 .switch-hint { font-size: 0.85rem; color: var(--muted); font-weight: 500; }

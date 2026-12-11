@@ -99,6 +99,12 @@ failed sync. Some cases:
   Supabase (offline, or a free project that has paused). Check the
   connection; if sign-in also fails after a long break, open the
   dashboard and click **Restore project**.
+- **A sync error mentioning `payment_method`** — the app now uploads how
+  each paid order was settled (Cash/Online), but this database was set up
+  before that column existed. Run the whole of
+  [`supabase/schema.sql`](../supabase/schema.sql) once more in
+  **SQL Editor** (it is idempotent and does not touch existing rows) and
+  tap **Sync now**.
 
 ## Local-only mode
 
