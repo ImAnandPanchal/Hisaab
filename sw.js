@@ -18,7 +18,7 @@
   // the same files work at a domain root and under a sub-path
   // (e.g. GitHub Pages /<repo>/).
 
-  var CACHE_VERSION = "v1";
+  var CACHE_VERSION = "v2";
   var CACHE_NAME = "hisaab-" + CACHE_VERSION;
   var FONT_CACHE_NAME = "hisaab-fonts-" + CACHE_VERSION;
   var INDEX_URL = "index.html";

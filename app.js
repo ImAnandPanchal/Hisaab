@@ -42,6 +42,26 @@
     }
   }
   var syncQueue = window.HisaabSync ? window.HisaabSync.createQueue(window.localStorage) : null;
+
+  // One-time repair for orders minted by the old fallback id generator
+  // (non-UUID ids can never enter the cloud table). Remapped orders are
+  // re-queued under their new id; non-UUID tombstones are dropped because
+  // such an order can never exist in the cloud, and a delete for it would
+  // otherwise 400 and block the whole push queue forever.
+  if (backend && syncQueue && window.HisaabSync) {
+    var remappedIds = window.HisaabSync.remapNonUuidIds(orders, generateId);
+    if (remappedIds.remapped.length) {
+      orders = remappedIds.orders;
+      remappedIds.remapped.forEach(function (r) {
+        syncQueue.clearDirty(r.from);
+        syncQueue.markDirty(r.to);
+      });
+      OrderBook.saveOrders(window.localStorage, orders);
+    }
+    syncQueue.tombstones().forEach(function (id) {
+      if (!window.HisaabSync.isUuid(id)) syncQueue.clearTombstone(id);
+    });
+  }
   var lastSyncedText = "";
   var selectedId = null;
   var editingId = null;
@@ -81,8 +101,23 @@
       try {
         return window.crypto.randomUUID();
       } catch (e) {
-        // fall through to the fallback id below
+        // fall through to the getRandomValues fallback below
       }
+    }
+    // randomUUID is missing in some webviews / non-secure contexts. Mint a
+    // v4 UUID by hand anyway: orders.id is a uuid column, so the previous
+    // "<ts>-<rand>" fallback ids could never sync (permanent 400).
+    if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+      var b = new Uint8Array(16);
+      window.crypto.getRandomValues(b);
+      b[6] = (b[6] & 0x0f) | 0x40; // version 4
+      b[8] = (b[8] & 0x3f) | 0x80; // variant 10xxxxxx
+      var hex = "";
+      for (var i = 0; i < b.length; i++) {
+        hex += ("0" + b[i].toString(16)).slice(-2);
+        if (i === 3 || i === 5 || i === 7 || i === 9) hex += "-";
+      }
+      return hex;
     }
     return String(Date.now()) + "-" + Math.random().toString(36).slice(2);
   }
@@ -137,6 +172,16 @@
     }
   }
 
+  // Show the real reason a sync failed (HTTP status + server message, or
+  // the network error). Hiding it behind "couldn't reach the cloud" made
+  // server-side rejections (e.g. 401 permission denied) look like a phone
+  // network problem and impossible to diagnose from the phone.
+  function syncFailed(e, context) {
+    if (window.console && console.error) console.error("[hisaab sync]", e);
+    var detail = window.HisaabSync ? window.HisaabSync.syncErrorDetail(e) : "";
+    renderAccount(context + detail);
+  }
+
   function pushPending() {
     if (!backend || !syncQueue || !backend.getSession()) return Promise.resolve(false);
     var session = backend.getSession();
@@ -169,8 +214,8 @@
       });
     }
 
-    return stepTombstones(syncQueue.tombstones()).then(function () { return true; }, function () {
-      renderAccount("Couldn't reach the cloud — changes will sync later.");
+    return stepTombstones(syncQueue.tombstones()).then(function () { return true; }, function (e) {
+      syncFailed(e, "Sync failed — changes are saved on this phone and will retry.");
       return false;
     });
   }
@@ -188,8 +233,8 @@
       renderList();
       renderAccount();
       return pushPending();
-    }).then(function () { return true; }, function () {
-      renderAccount("Couldn't reach the cloud — showing orders on this phone.");
+    }).then(function () { return true; }, function (e) {
+      syncFailed(e, "Sync failed — showing orders on this phone.");
       return false;
     });
   }

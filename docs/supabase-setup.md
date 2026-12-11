@@ -85,6 +85,21 @@ user can only read/write *their own* orders.
   the user → reset/change password. (There is no self-service "forgot
   password" email flow wired into the app.)
 
+## Troubleshooting sync errors
+
+The account card shows the server's actual reply in brackets after a
+failed sync. Some cases:
+
+- **`(401 permission denied for table orders)`** — the table is missing
+  its `GRANT`s (RLS policies alone are not enough). Run the whole of
+  [`supabase/schema.sql`](../supabase/schema.sql) once more in
+  **SQL Editor** and tap **Sync now**. The script is idempotent; it does
+  not touch existing rows.
+- **`(Failed to fetch)`** — the phone genuinely couldn't reach
+  Supabase (offline, or a free project that has paused). Check the
+  connection; if sign-in also fails after a long break, open the
+  dashboard and click **Restore project**.
+
 ## Local-only mode
 
 If `supabase-config.js` has empty values, Hisaab runs exactly as it did

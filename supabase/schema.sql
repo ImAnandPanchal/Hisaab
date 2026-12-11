@@ -20,6 +20,15 @@ create index if not exists orders_owner_created_idx
 
 alter table public.orders enable row level security;
 
+-- Table privileges. RLS policies alone are NOT enough: without these
+-- grants PostgREST rejects every request from the role with
+-- "401 / 42501 permission denied for table orders" (the app then misleadingly
+-- reports it as a network problem). Safe to re-run.
+-- No grant to anon: the app only talks to this table with a signed-in
+-- user's token, and RLS below restricts rows to their own.
+grant select, insert, update, delete on table public.orders to authenticated;
+grant select, insert, update, delete on table public.orders to service_role;
+
 -- Each signed-in user can only touch their own orders.
 drop policy if exists "own orders select" on public.orders;
 create policy "own orders select" on public.orders

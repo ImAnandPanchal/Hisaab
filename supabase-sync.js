@@ -33,6 +33,42 @@
     };
   }
 
+  // orders.id is a uuid column in Postgres. Ids minted by the old
+  // non-randomUUID fallback ("<ts>-<rand>") can never be inserted, and one
+  // such order would fail every sync forever (the push queue stops at the
+  // first failure). Detect/remap them before pushing.
+  var UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  function isUuid(id) {
+    return typeof id === "string" && UUID_RE.test(id);
+  }
+
+  // Returns orders with any non-UUID id replaced by makeId(); uuid orders
+  // pass through untouched (same object). Input array/objects not mutated.
+  function remapNonUuidIds(list, makeId) {
+    var remapped = [];
+    var orders = (list || []).map(function (o) {
+      if (!o || isUuid(o.id)) return o;
+      var to = makeId();
+      remapped.push({ from: o.id, to: to });
+      return Object.assign({}, o, { id: to });
+    });
+    return { orders: orders, remapped: remapped };
+  }
+
+  // Short parenthetical describing why a sync attempt failed, for display
+  // in the account card. Server rejections carry .status + .message (see
+  // toError in supabase-client.js); network failures are TypeErrors from
+  // fetch with no status. Never hide either behind a generic message:
+  // "couldn't reach the cloud" is wrong (and undebuggable) when the cloud
+  // actually answered with e.g. 401 permission denied.
+  function syncErrorDetail(err) {
+    if (!err) return "";
+    if (err.status) return " (" + err.status + (err.message ? " " + err.message : "") + ")";
+    if (err.message) return " (" + err.message + ")";
+    return "";
+  }
+
   function sameOrder(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
   }
@@ -117,6 +153,9 @@
   var HisaabSync = {
     toRow: toRow,
     fromRow: fromRow,
+    isUuid: isUuid,
+    remapNonUuidIds: remapNonUuidIds,
+    syncErrorDetail: syncErrorDetail,
     mergeOrders: mergeOrders,
     createQueue: createQueue,
     DIRTY_KEY: DIRTY_KEY,

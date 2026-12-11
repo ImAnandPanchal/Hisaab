@@ -61,6 +61,43 @@ test("mergeOrders: identical copies push nothing; tombstones exclude both sides"
   assert.deepEqual(gone.toPushIds, []);
 });
 
+test("isUuid accepts only UUID-shaped ids (orders.id is a uuid column)", () => {
+  assert.equal(Sync.isUuid("550e8400-e29b-41d4-a716-446655440000"), true);
+  assert.equal(Sync.isUuid("550E8400-E29B-41D4-A716-446655440000"), true);
+  assert.equal(Sync.isUuid("1735689600000-abc123"), false); // old fallback id shape
+  assert.equal(Sync.isUuid("a"), false);
+  assert.equal(Sync.isUuid(""), false);
+  assert.equal(Sync.isUuid(null), false);
+  assert.equal(Sync.isUuid(undefined), false);
+});
+
+test("remapNonUuidIds rewrites only non-UUID ids and reports the swaps", () => {
+  let n = 0;
+  const makeId = () => "new-id-" + (++n);
+  const good = mk("550e8400-e29b-41d4-a716-446655440000", "2026-12-10T09:00:00.000Z");
+  const bad = mk("1735689600000-xyz", "2026-12-10T09:00:00.000Z");
+  const res = Sync.remapNonUuidIds([good, bad], makeId);
+  assert.equal(res.orders[0], good); // untouched, same object
+  assert.equal(res.orders[1].id, "new-id-1");
+  assert.equal(res.orders[1].customerName, bad.customerName);
+  assert.equal(bad.id, "1735689600000-xyz"); // input not mutated
+  assert.deepEqual(res.remapped, [{ from: "1735689600000-xyz", to: "new-id-1" }]);
+  // UUID-only input is a no-op.
+  const noop = Sync.remapNonUuidIds([good], makeId);
+  assert.deepEqual(noop.remapped, []);
+  assert.equal(noop.orders[0], good);
+});
+
+test("syncErrorDetail surfaces server status/message instead of hiding it", () => {
+  assert.equal(
+    Sync.syncErrorDetail({ status: 401, message: "permission denied for table orders" }),
+    " (401 permission denied for table orders)"
+  );
+  assert.equal(Sync.syncErrorDetail(new TypeError("Failed to fetch")), " (Failed to fetch)");
+  assert.equal(Sync.syncErrorDetail(null), "");
+  assert.equal(Sync.syncErrorDetail({}), "");
+});
+
 test("queue: dirty/tombstone marks and clears persist in storage", () => {
   const s = { data: {}, getItem(k) { return this.data[k] ?? null; }, setItem(k, v) { this.data[k] = v; } };
   const q = Sync.createQueue(s);
